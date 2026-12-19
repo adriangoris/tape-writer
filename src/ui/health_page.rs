@@ -1,12 +1,18 @@
 //! Drive Health page: the drive's lifetime statistics, TapeAlert flags,
-//! cleaning state and error counters (`crate::health`).
+//! cleaning state and error counters (`crate::health`), laid out as cards
+//! in two columns: Drive | TapeAlert, then Cleaning + Errors | Lifetime,
+//! and the commands the check runs underneath.
 
 use relm4::adw::prelude::*;
 use relm4::{ComponentParts, ComponentSender, SimpleComponent, adw, gtk};
 
 use crate::health::{
-    Alert, ErrorCounters, HealthReport, Severity, Verdict, distance_text, hours_text, thousands,
+    self, Alert, ErrorCounters, HealthReport, Severity, Verdict, distance_text, hours_text,
+    thousands,
 };
+
+/// Below this page width the cards stack into one column.
+const TWO_COLUMN_MIN_SP: f64 = 720.0;
 
 pub struct HealthPage {
     /// `/dev/sgN` for the drive, if one was found.
@@ -39,12 +45,16 @@ pub struct HealthWidgets {
     stack: gtk::Stack,
     status: adw::StatusPage,
     check_button: gtk::Button,
-    summary: adw::PreferencesGroup,
-    refresh: gtk::Button,
-    verdict_row: adw::ActionRow,
-    verdict_icon: gtk::Image,
-    page: adw::PreferencesPage,
-    groups: Vec<adw::PreferencesGroup>,
+    check_now: gtk::Button,
+    drive_list: gtk::ListBox,
+    banner: gtk::Box,
+    banner_icon: gtk::Image,
+    banner_title: gtk::Label,
+    banner_subtitle: gtk::Label,
+    alert_list: gtk::ListBox,
+    cleaning: Card,
+    errors: Card,
+    lifetime: Card,
     rendered: u64,
 }
 
@@ -53,20 +63,27 @@ impl SimpleComponent for HealthPage {
     type Init = (String, Option<String>);
     type Input = HealthInput;
     type Output = HealthOutput;
-    type Root = gtk::Stack;
+    type Root = adw::BreakpointBin;
     type Widgets = HealthWidgets;
 
-    fn init_root() -> gtk::Stack {
-        gtk::Stack::builder()
-            .transition_type(gtk::StackTransitionType::Crossfade)
+    fn init_root() -> adw::BreakpointBin {
+        // Outside the scrolled window, so breakpoints see the visible size.
+        adw::BreakpointBin::builder()
+            .width_request(360)
+            .height_request(300)
             .build()
     }
 
     fn init(
         (tape_device, sg): Self::Init,
-        stack: gtk::Stack,
+        root: adw::BreakpointBin,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
+        let stack = gtk::Stack::builder()
+            .transition_type(gtk::StackTransitionType::Crossfade)
+            .build();
+        root.set_child(Some(&stack));
+
         // Before the first check, or when it failed.
         let check_button = gtk::Button::builder()
             .label("Check Drive")
@@ -82,23 +99,122 @@ impl SimpleComponent for HealthPage {
         stack.add_named(&status, Some("status"));
 
         // The report.
-        let refresh = gtk::Button::builder()
-            .icon_name("view-refresh-symbolic")
-            .tooltip_text("Check Again")
-            .valign(gtk::Align::Center)
-            .css_classes(["flat"])
+        let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            TWO_COLUMN_MIN_SP,
+            adw::LengthUnit::Sp,
+        ));
+        let content = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(18)
+            .margin_top(24)
+            .margin_bottom(24)
+            .margin_start(12)
+            .margin_end(12)
             .build();
+
+        // Drive | TapeAlert.
+        let drive_list = boxed_list();
+        let drive = panel(&card_header("Drive", None));
+        drive.append(&drive_list);
+
+        let check_now = gtk::Button::with_label("Check Now");
         let s = sender.clone();
-        refresh.connect_clicked(move |_| s.input(HealthInput::Check));
-        let verdict_icon = gtk::Image::builder().pixel_size(32).build();
-        let verdict_row = adw::ActionRow::new();
-        verdict_row.add_prefix(&verdict_icon);
-        let summary = adw::PreferencesGroup::new();
-        summary.set_header_suffix(Some(&refresh));
-        summary.add(&verdict_row);
-        let page = adw::PreferencesPage::new();
-        page.add(&summary);
-        stack.add_named(&page, Some("report"));
+        check_now.connect_clicked(move |_| s.input(HealthInput::Check));
+        let banner_icon = gtk::Image::builder()
+            .pixel_size(20)
+            .valign(gtk::Align::Center)
+            .build();
+        let banner_title = gtk::Label::builder()
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["heading"])
+            .build();
+        let banner_subtitle = gtk::Label::builder()
+            .xalign(0.0)
+            .wrap(true)
+            .css_classes(["caption"])
+            .build();
+        let banner_text = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .valign(gtk::Align::Center)
+            .build();
+        banner_text.append(&banner_title);
+        banner_text.append(&banner_subtitle);
+        let banner = gtk::Box::builder()
+            .spacing(12)
+            .css_classes(["health-banner"])
+            .build();
+        banner.append(&banner_icon);
+        banner.append(&banner_text);
+        let alert_list = boxed_list();
+        let tapealert = panel(&card_header("TapeAlert", Some(check_now.upcast_ref())));
+        tapealert.append(&banner);
+        tapealert.append(&alert_list);
+        tapealert.append(&note(
+            "The drive raises TapeAlert flags for problems such as read or write errors, \
+             a worn tape, or \u{201c}clean now\u{201d}. Reading the flags clears them; \
+             the job log in History keeps each check.",
+        ));
+        content.append(&two_columns(&drive, &tapealert, &narrow));
+
+        // Cleaning and Errors | Lifetime.
+        let cleaning = Card::new(
+            "Cleaning",
+            Some(
+                "LTO drives clean themselves lightly and ask for a cleaning cartridge only \
+                 when needed (TapeAlert \u{201c}clean now\u{201d}). Clean when asked, not on a \
+                 schedule; each cleaning cartridge lasts about 50 uses.",
+            ),
+        );
+        let errors = Card::new(
+            "Errors",
+            Some(
+                "Hard errors are lifetime totals. Corrected errors are normal; uncorrected \
+                 ones mean data could not be read or written.",
+            ),
+        );
+        let lifetime = Card::new("Lifetime", None);
+        let left = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(18)
+            .build();
+        left.append(&cleaning.panel);
+        left.append(&errors.panel);
+        let right = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(18)
+            .build();
+        right.append(&lifetime.panel);
+        content.append(&two_columns(&left, &right, &narrow));
+
+        // What the check runs.
+        if let Some(sg) = &sg {
+            let commands = panel(&card_header("Commands Used", None));
+            commands.append(
+                &gtk::Label::builder()
+                    .label(health::script(sg))
+                    .xalign(0.0)
+                    .selectable(true)
+                    .wrap(true)
+                    .wrap_mode(gtk::pango::WrapMode::WordChar)
+                    .css_classes(["terminal"])
+                    .build(),
+            );
+            content.append(&commands);
+        }
+
+        let clamp = adw::Clamp::builder()
+            .maximum_size(1400)
+            .tightening_threshold(900)
+            .child(&content)
+            .build();
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .child(&clamp)
+            .build();
+        stack.add_named(&scroll, Some("report"));
+        root.add_breakpoint(narrow);
 
         let model = HealthPage {
             sg,
@@ -112,12 +228,16 @@ impl SimpleComponent for HealthPage {
             stack,
             status,
             check_button,
-            summary,
-            refresh,
-            verdict_row,
-            verdict_icon,
-            page,
-            groups: Vec::new(),
+            check_now,
+            drive_list,
+            banner,
+            banner_icon,
+            banner_title,
+            banner_subtitle,
+            alert_list,
+            cleaning,
+            errors,
+            lifetime,
             rendered: 0,
         };
         model.update_view(&mut widgets, sender);
@@ -159,73 +279,100 @@ impl SimpleComponent for HealthPage {
             return;
         };
         w.stack.set_visible_child_name("report");
-        w.refresh.set_sensitive(!self.checking);
-        w.refresh.set_tooltip_text(Some(if self.checking {
-            "Checking…"
-        } else {
-            "Check Again"
-        }));
+        w.check_now.set_sensitive(!self.checking);
+        w.check_now
+            .set_label(if self.checking { "Checking…" } else { "Check Now" });
         if w.rendered == self.generation {
             return;
         }
         w.rendered = self.generation;
 
-        // Summary.
-        w.summary
-            .set_title(&report.model().unwrap_or_else(|| "Tape drive".into()));
-        let mut about = Vec::new();
-        if let Some(f) = &report.firmware {
-            about.push(format!("Firmware {f}"));
+        // Drive.
+        w.drive_list.remove_all();
+        let rows = [
+            ("Model", report.model()),
+            ("Firmware", report.firmware.clone()),
+            ("Serial number", report.serial.clone()),
+            ("Tape device", Some(self.tape_device.clone())),
+            ("SCSI generic device", self.sg.clone()),
+        ];
+        for (title, value) in rows {
+            if let Some(value) = value {
+                w.drive_list.append(&value_row(title, &value, true));
+            }
         }
-        if let Some(s) = &report.serial {
-            about.push(format!("Serial {s}"));
+        if let Some(t) = report.temperature_c {
+            w.drive_list
+                .append(&value_row("Temperature", &format!("{t} °C"), false));
         }
-        if let Some(sg) = &self.sg {
-            about.push(sg.clone());
-        }
-        w.summary.set_description(Some(&about.join(" · ")));
 
+        // TapeAlert.
         let alerts = report.alerts.iter().filter(|a| !a.is_cleaning()).count();
-        let (icon, class, title, detail) = match report.verdict() {
-            Verdict::Healthy => (
+        let (icon, class, title) = match report.verdict() {
+            Verdict::Healthy if report.tapealert_read => (
                 "object-select-symbolic",
-                "health-good",
-                "No problems reported".to_string(),
+                "good",
                 "No TapeAlert flags set".to_string(),
+            ),
+            Verdict::Healthy => (
+                "dialog-question-symbolic",
+                "unknown",
+                "TapeAlert flags weren't read".to_string(),
             ),
             Verdict::NeedsCleaning => (
                 "dialog-warning-symbolic",
-                "health-warning",
-                "Cleaning needed".to_string(),
-                "Load a cleaning cartridge".to_string(),
+                "warning",
+                "The drive is asking for cleaning".to_string(),
             ),
             Verdict::Warning => (
                 "dialog-warning-symbolic",
-                "health-warning",
+                "warning",
                 plural(alerts, "warning", "warnings"),
-                "See TapeAlert below".to_string(),
             ),
             Verdict::Critical => (
                 "dialog-error-symbolic",
-                "health-critical",
+                "critical",
                 "The drive reported a problem".to_string(),
-                "See TapeAlert below".to_string(),
             ),
         };
-        w.verdict_icon.set_icon_name(Some(icon));
-        w.verdict_icon.set_css_classes(&[class]);
-        w.verdict_row.set_title(&title);
-        w.verdict_row
-            .set_subtitle(&format!("{detail} · Checked at {time}"));
+        w.banner_icon.set_icon_name(Some(icon));
+        w.banner.set_css_classes(&["health-banner", class]);
+        w.banner_title.set_label(&title);
+        w.banner_subtitle.set_label(&format!("Checked at {time}"));
+        w.alert_list.remove_all();
+        for a in &report.alerts {
+            w.alert_list.append(&alert_row(a));
+        }
+        w.alert_list.set_visible(!report.alerts.is_empty());
 
-        // The rest is rebuilt.
-        for g in w.groups.drain(..) {
-            w.page.remove(&g);
-        }
-        w.groups = report_groups(report);
-        for g in &w.groups {
-            w.page.add(g);
-        }
+        // Cleaning, Errors, Lifetime.
+        let l = &report.lifetime;
+        w.cleaning.set(&[
+            (
+                "Drive asking for cleaning",
+                report
+                    .cleaning_required
+                    .map(|_| if report.needs_cleaning() { "Yes" } else { "No" }.to_string()),
+            ),
+            (
+                "Tape motion since last cleaning",
+                l.head_hours_since_cleaning.map(hours_text),
+            ),
+            ("Head cleanings", l.cleanings.map(thousands)),
+        ]);
+        w.errors.set(&[
+            ("Hard read errors", l.hard_read_errors.map(thousands)),
+            ("Hard write errors", l.hard_write_errors.map(thousands)),
+            ("Read errors since reset", counters_text(&report.read_errors)),
+            ("Write errors since reset", counters_text(&report.write_errors)),
+        ]);
+        w.lifetime.set(&[
+            ("Power-on time", l.power_on_hours.map(hours_text)),
+            ("Tape in motion", l.head_hours.map(hours_text)),
+            ("Tape loads (all cartridges)", l.loads.map(thousands)),
+            ("Tape passed over the heads", l.metres.map(distance_text)),
+            ("Power cycles", l.power_cycles.map(thousands)),
+        ]);
     }
 }
 
@@ -267,97 +414,111 @@ impl HealthPage {
     }
 }
 
-fn report_groups(r: &HealthReport) -> Vec<adw::PreferencesGroup> {
-    let mut groups = Vec::new();
-
-    if !r.alerts.is_empty() {
-        let g = group(
-            "TapeAlert",
-            "Flags the drive set since the last check. Reading them clears them; the job log keeps each check.",
-        );
-        for a in &r.alerts {
-            g.add(&alert_row(a));
-        }
-        groups.push(g);
-    }
-
-    let l = &r.lifetime;
-    let mut g = Group::new("Cleaning", "");
-    g.value(
-        "Cleaning needed",
-        r.cleaning_required
-            .map(|_| if r.needs_cleaning() { "Yes" } else { "No" }.to_string()),
-    );
-    g.value(
-        "Tape motion since last cleaning",
-        l.head_hours_since_cleaning.map(hours_text),
-    );
-    g.value("Cleanings", l.cleanings.map(thousands));
-    g.push_to(&mut groups);
-
-    let mut g = Group::new("Lifetime", "");
-    g.value("Powered on", l.power_on_hours.map(hours_text));
-    g.value("Tape in motion", l.head_hours.map(hours_text));
-    g.value("Tape loads", l.loads.map(thousands));
-    g.value("Tape passed over the heads", l.metres.map(distance_text));
-    g.value("Power cycles", l.power_cycles.map(thousands));
-    g.value("Temperature now", r.temperature_c.map(|t| format!("{t} °C")));
-    g.push_to(&mut groups);
-
-    let mut g = Group::new(
-        "Errors",
-        "Hard errors are lifetime totals. Corrected errors are normal; uncorrected ones mean data could not be read or written.",
-    );
-    g.value("Hard read errors", l.hard_read_errors.map(thousands));
-    g.value("Hard write errors", l.hard_write_errors.map(thousands));
-    g.value("Read errors since reset", counters_text(&r.read_errors));
-    g.value("Write errors since reset", counters_text(&r.write_errors));
-    g.push_to(&mut groups);
-
-    groups
+/// A card of "title … value" rows that is hidden when the drive reported
+/// none of its values.
+struct Card {
+    panel: gtk::Box,
+    list: gtk::ListBox,
 }
 
-fn group(title: &str, description: &str) -> adw::PreferencesGroup {
-    let g = adw::PreferencesGroup::builder().title(title).build();
-    if !description.is_empty() {
-        g.set_description(Some(description));
+impl Card {
+    fn new(title: &str, footnote: Option<&str>) -> Self {
+        let list = boxed_list();
+        let panel = panel(&card_header(title, None));
+        panel.append(&list);
+        if let Some(text) = footnote {
+            panel.append(&note(text));
+        }
+        Self { panel, list }
     }
-    g
+
+    fn set(&self, rows: &[(&str, Option<String>)]) {
+        self.list.remove_all();
+        let mut any = false;
+        for (title, value) in rows {
+            if let Some(value) = value {
+                self.list.append(&value_row(title, value, false));
+                any = true;
+            }
+        }
+        self.panel.set_visible(any);
+    }
 }
 
-/// A group of "title … value" rows that is shown only if it has any.
-struct Group {
-    group: adw::PreferencesGroup,
-    rows: usize,
+/// A raised card around one section.
+fn panel(header: &gtk::Box) -> gtk::Box {
+    let b = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(12)
+        .css_classes(["card", "panel"])
+        .build();
+    b.append(header);
+    b
 }
 
-impl Group {
-    fn new(title: &str, description: &str) -> Self {
-        Self {
-            group: group(title, description),
-            rows: 0,
-        }
+/// A card's bold title, with an optional button on the right.
+fn card_header(title: &str, suffix: Option<&gtk::Widget>) -> gtk::Box {
+    let b = gtk::Box::builder().spacing(12).build();
+    b.append(
+        &gtk::Label::builder()
+            .label(title)
+            .xalign(0.0)
+            .hexpand(true)
+            .valign(gtk::Align::Center)
+            .css_classes(["heading"])
+            .build(),
+    );
+    if let Some(suffix) = suffix {
+        suffix.set_valign(gtk::Align::Center);
+        b.append(suffix);
     }
+    b
+}
 
-    /// Adds a row, unless the drive didn't report the value.
-    fn value(&mut self, title: &str, value: Option<String>) {
-        let Some(value) = value else { return };
-        let row = adw::ActionRow::builder().title(title).build();
-        row.add_suffix(
-            &gtk::Label::builder()
-                .label(value)
-                .css_classes(["numeric"])
-                .build(),
-        );
-        self.group.add(&row);
-        self.rows += 1;
-    }
+/// Two equal columns that stack when the window is narrow.
+fn two_columns(left: &gtk::Box, right: &gtk::Box, narrow: &adw::Breakpoint) -> gtk::Box {
+    let row = gtk::Box::builder().spacing(18).homogeneous(true).build();
+    left.set_hexpand(true);
+    right.set_hexpand(true);
+    row.append(left);
+    row.append(right);
+    narrow.add_setter(&row, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
+    narrow.add_setter(&row, "homogeneous", Some(&false.to_value()));
+    row
+}
 
-    fn push_to(self, groups: &mut Vec<adw::PreferencesGroup>) {
-        if self.rows > 0 {
-            groups.push(self.group);
-        }
-    }
+fn boxed_list() -> gtk::ListBox {
+    gtk::ListBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .valign(gtk::Align::Start)
+        .css_classes(["boxed-list"])
+        .build()
+}
+
+fn note(text: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(text)
+        .xalign(0.0)
+        .wrap(true)
+        .css_classes(["dim-label", "caption"])
+        .build()
+}
+
+fn value_row(title: &str, value: &str, monospace: bool) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .title_selectable(false)
+        .use_markup(false)
+        .build();
+    row.add_suffix(
+        &gtk::Label::builder()
+            .label(value)
+            .selectable(true)
+            .xalign(1.0)
+            .css_classes([if monospace { "monospace" } else { "numeric" }])
+            .build(),
+    );
+    row
 }
 
 fn alert_row(a: &Alert) -> adw::ActionRow {
@@ -368,6 +529,7 @@ fn alert_row(a: &Alert) -> adw::ActionRow {
     };
     let row = adw::ActionRow::builder()
         .title(&a.name)
+        .use_markup(false)
         .subtitle(match a.advice() {
             Some(advice) => format!("{level}. {advice}"),
             None => level.to_string(),

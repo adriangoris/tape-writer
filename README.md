@@ -53,7 +53,8 @@ The drive's model, firmware and serial, a verdict from its TapeAlert
 flags (healthy, cleaning needed, warning or problem) with what to do
 about each flag, cleaning status, lifetime statistics (power-on and
 tape-motion hours, loads, metres of tape, power cycles, temperature) and
-read/write error counters.
+read/write error counters, laid out as cards in two columns. A card at the
+bottom shows the exact commands the check runs.
 
 ### Not built yet
 
