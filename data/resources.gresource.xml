@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/agoris/TapeWriter">
+    <file>icons/scalable/actions/tape-cartridge-symbolic.svg</file>
+    <file>icons/scalable/actions/tape-library-symbolic.svg</file>
+    <file>icons/scalable/actions/drive-health-symbolic.svg</file>
+    <file>icons/scalable/actions/read-write-symbolic.svg</file>
+  </gresource>
+</gresources>

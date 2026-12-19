@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Tape Writer
+Comment=Write directories to LTO tape and restore them
+Exec=tape-writer
+Icon=io.github.agoris.TapeWriter
+Terminal=false
+Type=Application
+Categories=GTK;System;Archiving;
+Keywords=tape;LTO;backup;archive;tar;mbuffer;
+StartupNotify=true

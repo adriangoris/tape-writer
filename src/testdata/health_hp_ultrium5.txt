@@ -1,0 +1,143 @@
+standard INQUIRY:
+  PQual=0  PDT=1  RMB=1  LU_CONG=0  hot_pluggable=0  version=0x06  [SPC-4]
+  [AERC=0]  [TrmTsk=0]  NormACA=0  HiSUP=0  Resp_data_format=2
+  SCCS=0  ACC=0  TPGS=1  3PC=0  Protect=0  [BQue=0]
+  EncServ=0  MultiP=1 (VS=0)  [MChngr=0]  [ACKREQQ=0]  Addr16=0
+  [RelAdr=0]  WBus16=0  Sync=0  [Linked=0]  [TranDis=0]  CmdQue=1
+  [SPI: Clocking=0x0  QAS=0  IUS=0]
+    length=96 (0x60)   Peripheral device type: tape
+ Vendor identification: HP      
+ Product identification: Ultrium 5-SCSI  
+ Product revision level: Z33U
+Unit serial number VPD page:
+  Product serial number: HU1117G8HD
+    HP        Ultrium 5-SCSI    Z33U
+Device statistics log page (ssc-3 and adc)
+  Lifetime media loads: 851
+  Lifetime cleaning operations: 1
+  Lifetime power on hours: 43889
+  Lifetime media motion (head) hours: 82
+  Lifetime metres of tape processed: 1212192
+  Lifetime media motion (head) hours when incompatible media last loaded: 51
+  Lifetime power on hours when last temperature condition occurred: 0
+  Lifetime power on hours when last power consumption condition occurred: 0
+  Media motion (head) hours since last successful cleaning operation: 31
+  Media motion (head) hours since 2nd to last successful cleaning: 0
+  Media motion (head) hours since 3rd to last successful cleaning: 0
+  Lifetime power on hours when last operator initiated forced reset
+    and/or emergency eject occurred: 0
+  Lifetime power cycles: 77
+  Volume loads since last parameter reset: 851
+  Hard write errors: 0
+  Hard read errors: 0
+  Duty cycle sample time (ms): 37691000
+  Read duty cycle: 0
+  Write duty cycle: 0
+  Activity duty cycle: 0
+  Volume not present duty cycle: 98
+  Drive manufacturer's serial number: 0
+  Drive serial number: 0
+  Medium removal prevented: 0
+  Maximum recommended mechanism temperature exceeded: 0
+  Media motion (head) hours for each medium type:
+    [1] Density code: 68, Medium type: 0x0, hours: 0
+    [2] Density code: 68, Medium type: 0x1, hours: 0
+    [3] Density code: 70, Medium type: 0x0, hours: 0
+    [4] Density code: 70, Medium type: 0x1, hours: 0
+    [5] Density code: 88, Medium type: 0x0, hours: 85
+    [6] Density code: 88, Medium type: 0x1, hours: 0
+    HP        Ultrium 5-SCSI    Z33U
+TapeAlert log page (ssc-3) [0x2e]
+  Read warning: 0
+  Write warning: 0
+  Hard error: 0
+  Media: 0
+  Read failure: 0
+  Write failure: 0
+  Media life: 0
+  Not data grade: 0
+  Write protect: 0
+  No removal: 0
+  Cleaning media: 0
+  Unsupported format: 0
+  Recoverable mechanical cartridge failure: 0
+  Unrecoverable mechanical cartridge failure: 0
+  Memory chip in cartridge failure: 0
+  Forced eject: 0
+  Read only format: 0
+  Tape directory corrupted on load: 0
+  Nearing media life: 0
+  Cleaning required: 0
+  Cleaning requested: 0
+  Expired cleaning media: 0
+  Invalid cleaning tape: 0
+  Retension requested: 0
+  Dual port interface error: 0
+  Cooling fan failing: 0
+  Power supply failure: 0
+  Power consumption: 0
+  Drive maintenance: 0
+  Hardware A: 0
+  Hardware B: 0
+  Interface: 0
+  Eject media: 0
+  Microcode update fail: 0
+  Drive humidity: 0
+  Drive temperature: 0
+  Drive voltage: 0
+  Predictive failure: 0
+  Diagnostics required: 0
+  Reserved (28h): 0
+  Reserved (29h): 0
+  Reserved (2Ah): 0
+  Reserved (2Bh): 0
+  Reserved (2Ch): 0
+  Reserved (2Dh): 0
+  Reserved (2Eh): 0
+  External data encryption control - communications failure: 0
+  External data encryption control - key manager returned error: 0
+  Diminished native capacity: 0
+  Lost statistics: 0
+  Tape directory invalid at unload: 0
+  Tape system area write failure: 0
+  Tape system area read failure: 0
+  No start of data: 0
+  Loading failure: 0
+  Unrecoverable unload failure: 0
+  Automation interface failure: 0
+  Firmware failure: 0
+  WORM medium - integrity check failed: 0
+  WORM medium - overwrite attempted: 0
+  Encryption policy violation: 0
+  Reserved (3Eh): 0
+  Reserved (3Fh): 0
+  Reserved (40h): 0
+    HP        Ultrium 5-SCSI    Z33U
+Temperature log page  [0xd]
+  Current temperature = 36 C
+  Reference temperature = <not available>
+    HP        Ultrium 5-SCSI    Z33U
+Write error counter log page  [0x2]
+  Errors corrected without substantial delay = 0
+  Errors corrected with possible delays = 0
+  Total rewrites or rereads = 0
+  Total errors corrected = 0
+  Total times correction algorithm processed = 0
+  Total bytes processed = 0
+  Total uncorrected errors = 0
+    HP        Ultrium 5-SCSI    Z33U
+Read error counter log page  [0x3]
+  Errors corrected without substantial delay = 0
+  Errors corrected with possible delays = 0
+  Total rewrites or rereads = 0
+  Total errors corrected = 0
+  Total times correction algorithm processed = 0
+  Total bytes processed = 0
+  Total uncorrected errors = 0
+    HP        Ultrium 5-SCSI    Z33U
+Sequential access device log page (ssc-3)
+  Data bytes received with WRITE operations: 0 GB
+  Data bytes written to media by WRITE operations: 0 GB
+  Data bytes read from media by READ operations: 0 GB
+  Data bytes transferred by READ operations: 0 GB
+  Cleaning action not required (or completed)

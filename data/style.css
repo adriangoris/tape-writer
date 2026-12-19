@@ -1,0 +1,138 @@
+/* App-specific styling. Keep this small: stock libadwaita style classes
+   (navigation-sidebar, boxed-list, suggested-action, …) do most of the work,
+   and colours come from the theme's accent so Ubuntu's accent applies. */
+
+/* Tape status block at the top of the sidebar. */
+.drive-status {
+  padding: 12px 18px;
+}
+.drive-status .title {
+  font-weight: bold;
+  font-family: monospace;
+}
+.drive-status image.loaded { color: @success_color; }
+.drive-status image.busy   { color: @warning_color; }
+.drive-status image.empty  { opacity: 0.5; }
+
+/* Count pill on a sidebar row (e.g. tapes in the Library). */
+.nav-count {
+  font-size: smaller;
+  font-weight: 500;
+  min-width: 14px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: alpha(currentColor, 0.1);
+}
+
+/* Jobs bar under the content header. */
+.jobs-bar {
+  padding: 6px 12px;
+  border-bottom: 1px solid alpha(currentColor, 0.15);
+}
+.jobs-bar progressbar trough,
+.jobs-bar progressbar progress {
+  min-height: 4px;
+}
+
+/* Status pill in the Drive group header. */
+.status-pill {
+  font-size: smaller;
+  font-weight: bold;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.status-pill.ready { background: alpha(@success_color, 0.15); color: @success_color; }
+.status-pill.busy  { background: alpha(@warning_color, 0.18); color: @warning_color; }
+.status-pill.empty { background: alpha(currentColor, 0.1); }
+
+/* Console output. */
+.console {
+  font-family: monospace;
+  font-size: smaller;
+  padding: 8px;
+}
+
+/* Drive Health verdict and TapeAlert icons. */
+image.health-good     { color: @success_color; }
+image.health-warning  { color: @warning_color; }
+image.health-critical { color: @error_color; }
+
+/* Read & Write page. */
+.browser-card { padding: 0; }
+.list-header {
+  padding: 6px 8px;
+  font-size: smaller;
+  font-weight: bold;
+  opacity: 0.6;
+  border-bottom: 1px solid alpha(currentColor, 0.1);
+}
+.browser-list { background: none; }
+.browser-list row.queued-row { box-shadow: inset 3px 0 @accent_bg_color; }
+.info-strip {
+  padding: 6px 12px;
+  background: alpha(@accent_bg_color, 0.1);
+}
+.queued-tag {
+  font-size: smaller;
+  font-weight: bold;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: @accent_fg_color;
+  background: @accent_bg_color;
+}
+.note-tag {
+  font-size: smaller;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: alpha(@warning_color, 0.2);
+}
+row.next-write { background: alpha(@accent_bg_color, 0.08); }
+.fit-tag {
+  font-size: smaller;
+  font-weight: bold;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.fit-tag.fits        { background: alpha(@success_color, 0.15); color: @success_color; }
+.fit-tag.no-fit      { background: alpha(@error_color, 0.15);   color: @error_color; }
+.fit-tag.fit-unknown { background: alpha(@warning_color, 0.18); color: @warning_color; }
+.capacity-bar { border-radius: 5px; }
+.action-button { padding: 12px 36px; font-size: larger; font-weight: bold; }
+.command-box { padding: 12px; }
+.command { font-family: monospace; font-size: smaller; }
+.info-tile { padding: 12px; }
+button.action-button.destructive-action { background-color: @destructive_bg_color; color: @destructive_fg_color; }
+button.action-button.suggested-action   { background-color: @accent_bg_color; color: @accent_fg_color; }
+
+/* Two-column Read & Write layout. */
+.card.panel { padding: 18px; }
+.card.panel > preferencesgroup > box > box.header { margin-top: 0; }
+.cartridge-art {
+  padding: 14px;
+  border-radius: 10px;
+  color: alpha(currentColor, 0.75);
+  background: alpha(currentColor, 0.08);
+}
+button.inline-button { min-width: 24px; min-height: 24px; padding: 0; }
+button.action-button { padding: 14px 24px; border-radius: 10px; }
+.drop-zone {
+  margin: 6px;
+  padding: 36px 12px;
+  border: 2px dashed alpha(@accent_color, 0.5);
+  border-radius: 8px;
+}
+
+/* History page. */
+.history-header { padding: 8px 12px; }
+.history-list { background: none; }
+.history-list row { padding: 4px 12px; min-height: 32px; }
+.history-list row:not(:last-child) { border-bottom: 1px solid alpha(currentColor, 0.08); }
+.history-status {
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 999px;
+}
+.history-status.done      { background: alpha(@success_color, 0.18); color: @success_color; }
+.history-status.failed    { background: alpha(@error_color, 0.18);   color: @error_color; }
+.history-status.cancelled { background: alpha(currentColor, 0.1);    opacity: 0.8; }
+button.history-console { color: @accent_color; padding: 2px 8px; min-height: 24px; }

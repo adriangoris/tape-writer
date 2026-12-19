@@ -1,0 +1,68 @@
+Attribute values:
+  Remaining capacity in partition [MiB]: 1541692
+  Maximum capacity in partition [MiB]: 1541692
+  TapeAlert flags: 0
+  Load count: 20
+  MAM space remaining [B]: 996
+  Assigning organization: LTO-CVE 
+  Format density code: 0x58
+  Initialization count: 1
+  Volume identifier: 
+  Volume change reference: 0x1fef
+  Density vendor/serial number at last load: HP      HU1117G8HD                      
+  Density vendor/serial number at load-1: HP      HU1117G8HD                      
+  Density vendor/serial number at load-2: IBM     6868088530
+  Density vendor/serial number at load-3: HP      HU1147KN13                      
+  Total MiB written in medium life: 1600091
+  Total MiB read in medium life: 881
+  Total MiB written in current/last load: 0
+  Total MiB read in current/last load: 0
+  Logical position of first encrypted block: <unknown> [ff]
+  Logical position of first unencrypted block -
+      after first encrypted block: <unknown> [ff]
+  Medium manufacturer: FUJIFILM
+  Medium serial number: EU15VFYJFL                      
+  Medium length [m]: 846
+  Medium width [0.1 mm]: 127
+  Assigning organization: LTO-CVE 
+  Medium density code: 0x58
+  Medium manufacture date: 20150204
+  MAM capacity [B]: 4096
+  Medium type: 0x0
+  Medium type information: 0x0
+  Application vendor: INSURGO 
+  Vendor specific medium attribute 0x1000: 
+ 00     b3 b9 61 26 47 35 41 42  4f 39 31 57 46 55 4a 49    ..a&G5ABO91WFUJI
+ 10     46 49 4c 4d 00 12 65 10  00 10 00 00                FILM..e.....
+  Vendor specific medium attribute 0x1001: 
+ 00     b3 b9 61 26 47 35 41 42  4f 39 31 57 45 55 31 35    ..a&G5ABO91WEU15
+ 10     56 46 59 4a 46 4c 00 10                             VFYJFL..
+[tapeinfo]
+Product Type: Tape Drive
+Vendor ID: 'HP      '
+Product ID: 'Ultrium 5-SCSI  '
+Revision: 'Z33U'
+Attached Changer API: No
+SerialNumber: 'HU1117G8HD'
+MinBlock: 1
+MaxBlock: 16777215
+SCSI ID: 0
+SCSI LUN: 0
+Ready: yes
+BufferedMode: yes
+Medium Type: Not Loaded
+Density Code: 0x58
+BlockSize: 0
+DataCompEnabled: no
+DataCompCapable: yes
+DataDeCompEnabled: yes
+CompType: 0x1
+DeCompType: 0x1
+BOP: yes
+Block Position: 0
+Partition 0 Remaining Kbytes: 1541692
+Partition 0 Size in Kbytes: 1541692
+ActivePartition: 0
+EarlyWarningSize: 0
+NumPartitions: 0
+MaxPartitions: 1

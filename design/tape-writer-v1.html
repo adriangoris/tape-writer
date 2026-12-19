@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tape Writer</title>
+<!-- Tape Writer: LTO tape app interface prototype (Ubuntu / GNOME style).
+     Self-contained: open this file in any browser. Fonts load from Google Fonts when online. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Ubuntu+Sans:wght@400;500;700&amp;family=Ubuntu+Sans+Mono&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3d3d3d}a:hover{color:#000}
+.h{font-weight:700;font-size:14px;color:#3d3d3d}
+.dim{color:#6e6e6e;font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:1px solid #cdcdcd;border-radius:6px;background:#fff;color:#3d3d3d;font:500 14px "Ubuntu Sans",Ubuntu,sans-serif;cursor:pointer;box-shadow:0 1px 1px rgba(0,0,0,.06)}
+.btn:hover:not(:disabled){background:#f2f2f2}
+.btn svg{width:16px;height:16px}
+.btn:disabled,.seg button:disabled,select:disabled,input:disabled{opacity:.45;cursor:default}
+.flat{border-color:transparent;background:transparent;box-shadow:none}
+.card{background:#fff;border:1px solid #dadada;border-radius:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 100px 120px;gap:12px;align-items:center;padding:0 14px;height:36px;font-size:14px;border-bottom:1px solid #ececec;user-select:none}
+.th{font-weight:700;font-size:13px;height:34px}
+.mono{font-family:"Ubuntu Sans Mono","Ubuntu Mono",monospace}
+.seg{display:flex;border:1px solid #cdcdcd;border-radius:6px;overflow:hidden;background:#fff}
+.seg button{display:flex;align-items:center;gap:6px;height:32px;padding:0 14px;border:0;border-left:1px solid #cdcdcd;background:#fff;color:#3d3d3d;font:500 14px "Ubuntu Sans",sans-serif;cursor:pointer}
+.seg button:first-child{border-left:0}
+select{height:34px;padding:0 10px;border:1px solid #cdcdcd;border-radius:6px;background:#fff;color:#3d3d3d;font:14px "Ubuntu Sans",sans-serif}
+.rowbtn{width:100%;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.rowbtn:hover{background:#f6f6f6}
+.menuitem{display:block;width:100%;text-align:left;padding:8px 12px;border:0;border-radius:6px;background:transparent;font:14px "Ubuntu Sans",sans-serif;color:#3d3d3d;cursor:pointer}
+.menuitem:hover{background:#ececec}
+@keyframes ind{from{margin-left:-30%}to{margin-left:100%}}
+.ind{width:30%;animation:ind 1.3s linear infinite}
+.jobbar:hover{background:#f6f6f6}
+.lnk{border:0;background:transparent;padding:0;font:500 12px "Ubuntu Sans",sans-serif;color:#9a3a10;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="dc-template">
+<sc-if value="{{closed}}" hint-placeholder-val="{{ false }}">
+<div style="min-height: 1460px; background: #2c001e; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-family: 'Ubuntu Sans', sans-serif">
+<span style="color: #f2e6ee; font-size: 14px">Tape Writer is closed</span>
+<button class="btn" onClick="{{reopen}}">Open Tape Writer</button>
+</div>
+</sc-if>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<div style="min-height: 1460px; box-sizing: border-box; background: #2c001e; font-family: 'Ubuntu Sans', Ubuntu, sans-serif; color: #3d3d3d; position: relative; {{outerStyle}}">
+<div style="margin: 0 auto; background: #fafafa; overflow: hidden; position: relative; {{winStyle}}">
+
+<header style="height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; background: #ebebeb; border-bottom: 1px solid #d6d6d6">
+<div style="width: 200px"><span class="mono" style="font-size: 12px; color: #6e6e6e">/dev/nst0</span></div>
+<div style="flex: 1; text-align: center; display: flex; flex-direction: column; line-height: 1.25">
+<strong style="font-size: 14px; font-weight: 700">Tape Writer</strong>
+<span style="font-size: 12px; color: #6e6e6e">HP Ultrium 6-SCSI</span>
+</div>
+<div style="width: 200px; display: flex; justify-content: flex-end; align-items: center; gap: 4px; position: relative">
+<button class="btn" aria-label="Main menu" onClick="{{toggleMenu}}" style="width: 34px; padding: 0; justify-content: center; {{menuBtnStyle}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"></path></svg></button>
+<span style="width: 10px"></span>
+<button class="btn flat" aria-label="Minimise" onClick="{{toggleMin}}" style="width: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 16h8"></path></svg></button>
+<button class="btn flat" aria-label="Maximise" onClick="{{toggleMax}}" style="width: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="8" y="8" width="8" height="8" rx="1"></rect></svg></button>
+<button class="btn flat" aria-label="Close" onClick="{{close}}" style="width: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"></path></svg></button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; top: 42px; right: 106px; width: 220px; padding: 6px; background: #fff; border: 1px solid #d0d0d0; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); z-index: 20">
+<sc-for list="{{menuItems}}" as="m" hint-placeholder-count="4"><button class="menuitem" onClick="{{m.act}}">{{m.label}}</button></sc-for>
+</div>
+</sc-if>
+</div>
+</header>
+
+<sc-if value="{{showBody}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 16px">
+
+<section class="card" style="overflow: hidden">
+<button class="rowbtn jobbar" onClick="{{toggleJobs}}" aria-expanded="{{jobsOpen}}" style="display: flex; align-items: center; gap: 14px; padding: 12px 16px">
+<span style="flex: none; width: 36px; height: 36px; border-radius: 18px; display: flex; align-items: center; justify-content: center; {{bar.iconStyle}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="{{bar.icon}}"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: baseline; gap: 10px; min-width: 0"><strong style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{bar.title}}</strong><span class="dim" style="white-space: nowrap">{{bar.phase}}</span><span style="flex: 1"></span><span style="font-size: 14px; font-weight: 700">{{bar.right}}</span></span>
+<sc-if value="{{bar.showBar}}" hint-placeholder-val="{{ true }}"><span style="display: block; height: 6px; border-radius: 3px; background: #e6e6e6; overflow: hidden"><span class="{{bar.barClass}}" style="display: block; height: 100%; background: #e95420; {{bar.barStyle}}"></span></span></sc-if>
+<span class="dim" style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{bar.detail}}</span>
+</span>
+<sc-if value="{{queuedText}}" hint-placeholder-val="{{ false }}"><span style="flex: none; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 12px; background: #ececec">{{queuedText}}</span></sc-if>
+<span style="flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #6e6e6e">{{jobsToggleText}}<span style="display: flex; transition: transform .15s; {{chevronStyle}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></span>
+</button>
+<sc-if value="{{barConsole}}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: flex-end; margin: -6px 16px 8px"><button class="lnk" onClick="{{barConsole}}">View console</button></div></sc-if>
+<sc-if value="{{jobWaiting}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; margin: 0 16px 12px; padding: 8px 8px 8px 12px; border-radius: 6px; background: #fdf3dc; color: #7a5200; font-size: 13px"><span style="flex: 1">Tape {{label}} is full. Insert the next tape, then press Continue.</span><button class="btn" onClick="{{cancelJob}}" style="height: 30px">Cancel</button><button class="btn" onClick="{{nextTape}}" style="height: 30px; background: #b5400f; color: #fff; border-color: #b5400f">Continue</button></div></sc-if>
+<sc-if value="{{jobsOpen}}" hint-placeholder-val="{{ false }}">
+<div style="border-top: 1px solid #dadada; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; background: #fcfcfc">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="h">Running</span>
+<sc-for list="{{runRows}}" as="r" hint-placeholder-count="1">
+<div class="card" style="display: flex; align-items: center; gap: 14px; padding: 10px 12px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px"><span style="display: flex; gap: 10px; align-items: baseline"><strong style="font-size: 14px">{{r.title}}</strong><span class="dim">{{r.phase}}</span><span style="flex: 1"></span><strong style="font-size: 14px">{{r.right}}</strong></span><span style="display: block; height: 6px; border-radius: 3px; background: #e6e6e6; overflow: hidden"><span class="{{r.barClass}}" style="display: block; height: 100%; background: #e95420; {{r.barStyle}}"></span></span><span style="display: flex; gap: 12px; align-items: baseline"><span class="dim" style="font-size: 12px; flex: 1">{{r.detail}}</span><button class="lnk" onClick="{{r.console}}">View console</button></span></span>
+<sc-if value="{{r.canCancel}}" hint-placeholder-val="{{ true }}"><button class="btn" onClick="{{cancelJob}}">Cancel</button></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{noRun}}" hint-placeholder-val="{{ false }}"><div class="dim" style="padding: 4px 2px">Nothing running. The drive is idle.</div></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="h">Queued</span>
+<sc-for list="{{pendRows}}" as="r" hint-placeholder-count="2">
+<div class="card" style="display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px">
+<span class="mono dim" style="width: 18px">{{r.num}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 500">{{r.title}}</span><span class="dim" style="font-size: 12px">{{r.detail}}</span></span>
+<button class="btn flat" aria-label="Run sooner" onClick="{{r.up}}" disabled="{{r.first}}" style="width: 30px; height: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+<button class="btn flat" aria-label="Remove from job queue" onClick="{{r.remove}}" style="width: 30px; height: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{noPend}}" hint-placeholder-val="{{ false }}"><div class="dim" style="padding: 4px 2px">Nothing queued. Start a write, restore or drive command while a job runs and it lines up here.</div></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="display: flex; align-items: center"><span class="h" style="flex: 1">Finished</span><button class="btn flat" onClick="{{clearHistory}}" disabled="{{noHist}}" style="height: 28px">Clear</button></span>
+<sc-for list="{{histRows}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; font-size: 14px; border-bottom: 1px solid #ececec">
+<span style="flex: none; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; {{r.iconStyle}}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="{{r.icon}}"></path></svg></span>
+<span style="flex: none; font-weight: 500">{{r.title}}</span><span class="dim" style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.result}}</span><span class="dim mono" style="font-size: 12px">{{r.at}}</span><button class="lnk" onClick="{{r.console}}">Console</button>
+</div>
+</sc-for>
+<sc-if value="{{noHist}}" hint-placeholder-val="{{ false }}"><div class="dim" style="padding: 4px 2px">No finished jobs yet.</div></sc-if>
+</div>
+</div>
+</sc-if>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="card" style="flex: 1 1 560px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span class="h">Drive</span>
+<span style="flex: 1"></span>
+<span style="font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 12px; {{statusStyle}}">● {{statusText}}</span>
+</div>
+<div style="display: flex; gap: 18px; align-items: center">
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 96 80" width="96" height="80" role="img" aria-label="LTO-6 cartridge"><rect x="2" y="6" width="92" height="70" rx="6" fill="#4a4a4a"></rect><rect x="12" y="16" width="56" height="22" rx="2" fill="#fff"></rect><text x="40" y="31" text-anchor="middle" font-family="monospace" font-size="9" fill="#3d3d3d">{{label}}</text><rect x="76" y="16" width="10" height="14" rx="2" fill="#e95420"></rect><circle cx="40" cy="56" r="10" fill="none" stroke="#9a9a9a" stroke-width="2"></circle></svg></sc-if>
+<sc-if value="{{unloaded}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 96 80" width="96" height="80" role="img" aria-label="Empty drive"><rect x="3" y="7" width="90" height="68" rx="6" fill="none" stroke="#b8b8b8" stroke-width="2" stroke-dasharray="6 5"></rect><text x="48" y="45" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#8a8a8a">No tape</text></svg></sc-if>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px">
+<div><div class="dim">Cartridge</div><div style="font-size: 14px; font-weight: 500">{{info.cart}}</div></div>
+<div><div class="dim">Barcode / label</div><div style="display: flex; align-items: center; gap: 4px"><span class="mono" style="font-size: 14px">{{info.label}}</span><button class="btn flat" aria-label="Edit barcode" title="Edit barcode" onClick="{{openBarcode}}" disabled="{{unloaded}}" style="width: 26px; height: 26px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"></path></svg></button></div></div>
+<div><div class="dim">Position</div><div style="font-size: 14px">{{info.pos}}</div></div>
+<div><div class="dim">Write protect</div><div style="font-size: 14px">{{info.wp}}</div></div>
+<div><div class="dim">Hardware compression</div><div style="display: flex; align-items: center; gap: 8px; margin-top: 2px"><button role="switch" aria-checked="{{hwComp}}" aria-label="Hardware compression" onClick="{{toggleComp}}" disabled="{{unloaded}}" title="Runs mt -f /dev/nst0 compression" style="flex: none; width: 36px; height: 20px; border-radius: 10px; border: 0; position: relative; cursor: pointer; {{compSwitchStyle}}"><span style="position: absolute; top: 2px; width: 16px; height: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.3); {{compKnobStyle}}"></span></button><span style="font-size: 14px">{{info.comp}}</span></div></div>
+<div><div class="dim">Drive encryption</div><div style="font-size: 14px">Supported (AES-256)</div></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid #ececec">
+<button class="btn" onClick="{{doLoad}}" disabled="{{dis.load}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>Load</button>
+<button class="btn" onClick="{{doRewind}}" disabled="{{dis.tape}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 19l-9-7 9-7v14zM22 19l-9-7 9-7v14z"></path></svg>Rewind</button>
+<button class="btn" onClick="{{doEject}}" disabled="{{dis.tape}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 18h14M12 5l7 9H5z"></path></svg>Eject</button>
+<button class="btn" onClick="{{doSeek}}" disabled="{{dis.tape}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 19l9-7-9-7v14zM2 19l9-7-9-7v14z"></path></svg>Seek to End</button>
+<button class="btn" onClick="{{doRefresh}}" disabled="{{dis.refresh}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"></path></svg>Refresh</button>
+<button class="btn" onClick="{{openInfo}}" disabled="{{dis.refresh}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg>Tape Info</button>
+<span style="flex: 1"></span>
+<button class="btn" onClick="{{doErase}}" disabled="{{dis.erase}}" style="color: #c01c28; {{eraseStyle}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg>{{eraseLabel}}</button>
+</div>
+</section>
+
+<section class="card" style="flex: 1 1 420px; min-width: 0; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><span class="h">On This Tape</span><span style="flex: 1"></span><span class="dim">{{usedText}}</span></div>
+<div style="height: 10px; border-radius: 5px; border: 1px solid #dadada; background: #fff; overflow: hidden; display: flex"><div style="background: #5e5c64; width: {{usedPct}}"></div></div>
+<div style="border: 1px solid #dadada; border-radius: 6px; overflow: hidden">
+<div class="row th" style="grid-template-columns: 44px minmax(0,1fr) 80px 100px"><span>File</span><span>Session</span><span>Size</span><span>Written</span></div>
+<sc-for list="{{sessions}}" as="t" hint-placeholder-count="2">
+<button class="row rowbtn" onClick="{{t.open}}" title="Browse this session" style="grid-template-columns: 44px minmax(0,1fr) 80px 100px"><span class="mono">{{t.num}}</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{t.name}}<sc-if value="{{t.uncat}}" hint-placeholder-val="{{ false }}"><span style="margin-left: 8px; font-size: 11px; padding: 1px 7px; border-radius: 8px; background: #fdf3dc; color: #7a5200">No catalogue</span></sc-if></span><span>{{t.size}}</span><span class="dim">{{t.date}}</span></button>
+</sc-for>
+<sc-if value="{{showNext}}" hint-placeholder-val="{{ true }}">
+<div class="row" style="grid-template-columns: 44px minmax(0,1fr) 80px 100px; border-bottom: 0; background: #fdf0ea"><span class="mono">{{nextNum}}</span><span style="font-weight: 500">Next write appends here</span><span>—</span><span>—</span></div>
+</sc-if>
+<sc-if value="{{unloaded}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 18px 14px; font-size: 14px; color: #6e6e6e; text-align: center">No tape in the drive. Insert a cartridge and press Load.</div>
+</sc-if>
+</div>
+</section>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="flex: 1; height: 1px; background: #d6d6d6"></div>
+<div class="seg" role="radiogroup" aria-label="Read or write mode">
+<button role="radio" aria-checked="{{isRead}}" onClick="{{setRead}}" style="cursor: pointer; {{readStyle}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"></path></svg>Read</button>
+<button role="radio" aria-checked="{{isWrite}}" onClick="{{setWrite}}" style="cursor: pointer; {{writeStyle}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20V8M6 14l6-6 6 6M4 4h16"></path></svg>Write</button>
+</div>
+<div style="flex: 1; height: 1px; background: #d6d6d6"></div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section class="card" style="flex: 1 1 560px; min-width: 0; height: 440px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 6px; padding: 8px; background: #fafafa; border-bottom: 1px solid #dadada">
+<div class="seg"><button aria-label="Back" onClick="{{goBack}}" disabled="{{noBack}}" style="width: 34px; justify-content: center; padding: 0"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button><button aria-label="Forward" onClick="{{goFwd}}" disabled="{{noFwd}}" style="width: 34px; justify-content: center; padding: 0"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg></button></div>
+<sc-if value="{{showCrumbs}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; min-width: 0; display: flex; gap: 2px; align-items: center; font-size: 14px; padding: 0 8px; height: 32px; border: 1px solid #cdcdcd; border-radius: 6px; background: #fff; overflow: hidden">
+<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none; margin-right: 4px"><path d="{{rootIcon}}"></path></svg>
+<sc-for list="{{crumbs}}" as="c" hint-placeholder-count="2"><sc-if value="{{c.sep}}" hint-placeholder-val="{{ false }}"><span style="color: #a8a8a8; padding: 0 2px">/</span></sc-if><button onClick="{{c.go}}" style="border: 0; background: transparent; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; font: 14px 'Ubuntu Sans', sans-serif; color: #3d3d3d; {{c.style}}">{{c.name}}</button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{searchOpen}}" hint-placeholder-val="{{ false }}">
+<input aria-label="Search this folder" placeholder="Search this folder" value="{{query}}" onChange="{{onQuery}}" style="flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 12px; border: 2px solid #e95420; border-radius: 6px; font: 14px 'Ubuntu Sans', sans-serif; color: #3d3d3d; outline: 0">
+</sc-if>
+<button class="btn" aria-label="Search" onClick="{{toggleSearch}}" style="width: 34px; padding: 0; justify-content: center; {{searchBtnStyle}}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-5-5"></path></svg></button>
+</div>
+<sc-if value="{{isRead}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px; align-items: center; padding: 6px 12px; font-size: 12px; background: #fdf0ea; border-bottom: 1px solid #f3d6c8"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg><span>{{catNote}}</span></div></sc-if>
+<div style="flex: 1; display: flex; min-height: 0">
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{ true }}">
+<nav style="width: 160px; flex: none; border-right: 1px solid #dadada; padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; background: #f2f2f2">
+<sc-for list="{{places}}" as="p" hint-placeholder-count="6">
+<a href="#" onClick="{{p.go}}" style="display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; text-decoration: none; color: #3d3d3d; {{p.style}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="{{p.icon}}"></path></svg>{{p.name}}</a>
+<sc-if value="{{p.sep}}" hint-placeholder-val="{{ false }}"><div style="height: 1px; background: #dadada; margin: 6px 4px"></div></sc-if>
+</sc-for>
+</nav>
+</sc-if>
+<div style="flex: 1; min-width: 0; overflow: auto; background: #fff">
+<div class="row th"><span>Name</span><span>Size</span><span>Modified</span></div>
+<sc-for list="{{files}}" as="f" hint-placeholder-count="9">
+<div class="row" draggable="true" onClick="{{f.pick}}" onDoubleClick="{{f.open}}" onDragStart="{{f.drag}}" onDragEnd="{{dragEnd}}" title="Double-click to open or add" style="cursor: default; {{f.style}}"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><sc-if value="{{f.isFolder}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex: none"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v1H2z" fill="#e95420"></path><rect x="2" y="8" width="20" height="12" rx="2" fill="#7e7e7e"></rect></svg></sc-if><sc-if value="{{f.isFile}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="flex: none"><path d="M6 2h8l5 5v15H6z" fill="#fff" stroke="#9a9a9a"></path><path d="M14 2v5h5" fill="none" stroke="#9a9a9a"></path></svg></sc-if><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{f.name}}</span><sc-if value="{{f.queued}}" hint-placeholder-val="{{ false }}"><span title="In the queue" style="flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 1px 8px 1px 6px; border-radius: 9px; background: #b5400f; color: #fff"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{f.queuedText}}</span></sc-if><sc-if value="{{f.partial}}" hint-placeholder-val="{{ false }}"><span title="Some items inside are in the queue" style="flex: none; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 9px; border: 1px solid #e9a988; color: #9a3a10">{{f.partialText}}</span></sc-if></span><span>{{f.size}}</span><span class="dim">{{f.date}}</span></div>
+</sc-for>
+<sc-if value="{{moreText}}" hint-placeholder-val="{{ false }}"><div class="row dim" style="border-bottom: 0">{{moreText}}</div></sc-if>
+<sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 36px 28px; text-align: center; font-size: 14px; color: #6e6e6e; line-height: 1.5">{{emptyText}}<sc-if value="{{needScan}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 14px"><button class="btn" onClick="{{doScan}}">{{scanLabel}}</button></div></sc-if></div></sc-if>
+</div>
+</div>
+<div style="padding: 6px 8px 6px 14px; border-top: 1px solid #dadada; background: #fafafa; display: flex; align-items: center; gap: 10px">
+<span class="dim" style="flex: 1">{{selText}}</span>
+<span class="dim">or drag across</span>
+<button class="btn" onClick="{{addSel}}" disabled="{{noSel}}" style="height: 30px">{{addLabel}} →</button>
+</div>
+</section>
+
+<section class="card" style="flex: 1 1 560px; min-width: 0; height: 440px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: #fafafa; border-bottom: 1px solid #dadada"><span class="h">{{queueTitle}}</span><span style="flex: 1"></span><button class="btn" onClick="{{clearQueue}}" disabled="{{queueEmptyOrBusy}}">Clear All</button></div>
+<div onDragOver="{{dragOver}}" onDragLeave="{{dragLeave}}" onDrop="{{drop}}" style="flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: #fff">
+<sc-for list="{{queue}}" as="q" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid #dadada; border-radius: 6px; background: #fff">
+<sc-if value="{{q.isFolder}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v1H2z" fill="#e95420"></path><rect x="2" y="8" width="20" height="12" rx="2" fill="#7e7e7e"></rect></svg></sc-if>
+<sc-if value="{{q.isFile}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 2h8l5 5v15H6z" fill="#fff" stroke="#9a9a9a"></path><path d="M14 2v5h5" fill="none" stroke="#9a9a9a"></path></svg></sc-if>
+<div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 500">{{q.name}}</div><div class="mono" style="font-size: 12px; color: #6e6e6e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{q.src}}</div></div>
+<div style="text-align: right"><div style="font-size: 14px; font-weight: 500">{{q.size}}</div><div style="font-size: 12px; color: #6e6e6e">{{q.count}}</div></div>
+<button class="btn flat" aria-label="Remove from queue" onClick="{{q.remove}}" style="width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 15px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"></path></svg></button>
+</div>
+</sc-for>
+<div style="flex: 1; min-height: 64px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; {{dropStyle}}">
+<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#e95420" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+<span style="font-size: 14px">{{dropText}}</span>
+</div>
+</div>
+<div style="padding: 12px 14px; border-top: 1px solid #dadada; background: #fafafa; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; gap: 10px"><span class="dim">Total</span><span style="font-size: 22px; font-weight: 700">{{totalText}}</span><span class="dim">{{countText}}</span><span style="flex: 1"></span>
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 12px; {{fitStyle}}">{{fitText}}</span></sc-if></div>
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{ true }}">
+<div style="height: 10px; border-radius: 5px; border: 1px solid #dadada; background: #fff; overflow: hidden; display: flex"><div style="background: #5e5c64; width: {{usedPct}}"></div><div style="width: {{addPct}}; background: {{addColor}}"></div></div>
+<div style="display: flex; gap: 24px; font-size: 13px">
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 9px; height: 9px; border-radius: 5px; background: #5e5c64"></span>Already on tape <span class="dim">{{usedShort}}</span></span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 9px; height: 9px; border-radius: 5px; background: #e95420"></span>This write <span class="dim">{{totalText}}</span></span>
+<span style="display: flex; gap: 6px; align-items: center"><span style="width: 9px; height: 9px; border-radius: 5px; border: 1px solid #9a9a9a; box-sizing: border-box"></span>Free space <span class="dim">{{freeAfter}}</span></span>
+</div>
+</sc-if>
+<sc-if value="{{isRead}}" hint-placeholder-val="{{ false }}">
+<label style="display: flex; align-items: center; gap: 10px"><span class="dim">Restore to</span><select value="{{dest}}" onChange="{{onDest}}" style="flex: 1"><option>/home/sam/Restore</option><option>/mnt/media-raid/restore</option><option>/mnt/nas-archive/restore</option></select></label>
+</sc-if>
+</div>
+</section>
+</div>
+
+<section class="card" style="padding: 16px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px">
+<div style="flex: 1 1 760px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Block size</span><select value="{{block}}" onChange="{{onBlock}}" style="min-width: 110px"><option>64 KiB</option><option>256 KiB</option><option>512 KiB</option><option>1 MiB</option></select></label>
+<label style="display: flex; align-items: center; gap: 8px; height: 34px; font-size: 14px"><input type="checkbox" checked="{{verify}}" onChange="{{toggleVerify}}" style="width: 18px; height: 18px; accent-color: #e95420">{{verifyLabel}}</label>
+<div style="width: 1px; align-self: stretch; background: #dadada"></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="dim">Encryption</span>
+<div style="display: flex; align-items: center; gap: 10px; height: 34px">
+<button role="switch" aria-checked="{{enc}}" aria-label="Encryption" onClick="{{toggleEnc}}" style="width: 48px; height: 26px; border-radius: 13px; border: 0; position: relative; cursor: pointer; {{switchStyle}}"><span style="position: absolute; top: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.3); {{knobStyle}}"></span></button>
+<span style="font-size: 14px">{{encText}}</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span class="dim">Method</span>
+<div class="seg" role="radiogroup" aria-label="Encryption method">
+<button role="radio" aria-checked="{{isDrive}}" onClick="{{setDrive}}" disabled="{{encOff}}" style="{{driveStyle}}">Drive (LTO hardware)</button>
+<button role="radio" aria-checked="{{isTar}}" onClick="{{setTar}}" disabled="{{encOff}}" style="{{tarStyle}}">tar archive</button>
+</div>
+</div>
+<sc-if value="{{isTar}}" hint-placeholder-val="{{ true }}">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Cipher</span><select value="{{cipher}}" onChange="{{onCipher}}" disabled="{{encOff}}" style="min-width: 180px"><option>age · X25519 / scrypt</option><option>GPG · AES-256</option><option>OpenSSL · AES-256-CBC</option></select></label>
+</sc-if>
+<sc-if value="{{isDrive}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Cipher</span><span style="height: 34px; display: flex; align-items: center; font-size: 14px">AES-256-GCM (in the drive)</span></div>
+</sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="enc-key" class="dim">Passphrase or key</label>
+<span style="display: flex; gap: 6px"><input id="enc-key" type="{{keyType}}" value="{{keyValue}}" placeholder="{{keyPlaceholder}}" onChange="{{onKey}}" disabled="{{keyDisabled}}" style="flex: 1; min-width: 0; height: 34px; box-sizing: border-box; padding: 0 12px; border-radius: 6px; font: 14px 'Ubuntu Sans', sans-serif; color: #3d3d3d; outline: 0; {{keyStyle}}"><button class="btn" onClick="{{toggleShow}}" disabled="{{keyDisabled}}">{{showLabel}}</button><button class="btn" onClick="{{toggleKeyFile}}" disabled="{{encOff}}">{{keyFileLabel}}</button></span>
+<span class="dim" style="font-size: 12px">{{encNote}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px; padding-top: 12px; border-top: 1px solid #ececec">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">{{bufferLabel}}</span><select value="{{buffer}}" onChange="{{onBuffer}}" style="min-width: 150px"><option value="Off">Off (no mbuffer)</option><option>1 GiB</option><option>2 GiB</option><option>4 GiB</option><option>8 GiB</option><option>16 GiB</option><option>32 GiB</option></select></label>
+<sc-if value="{{bufOn}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px">
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Start writing when buffer is</span><select value="{{startPct}}" onChange="{{onStart}}" disabled="{{bufOff}}" style="min-width: 110px"><option value="50">50% full</option><option value="70">70% full</option><option value="80">80% full</option><option value="90">90% full</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Refill below</span><select value="{{resumePct}}" onChange="{{onResume}}" disabled="{{bufOff}}" style="min-width: 100px"><option value="0">Off</option><option value="5">5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
+<label style="display: flex; align-items: center; gap: 8px; height: 34px; font-size: 14px"><input type="checkbox" checked="{{lockMem}}" onChange="{{toggleLock}}" disabled="{{bufOff}}" style="width: 18px; height: 18px; accent-color: #e95420">Lock buffer in RAM</label>
+<div style="width: 1px; align-self: stretch; background: #dadada"></div>
+<label title="{{spanTitle}}" style="display: flex; align-items: center; gap: 8px; height: 34px; font-size: 14px"><input type="checkbox" checked="{{span}}" onChange="{{toggleSpan}}" disabled="{{bufOff}}" style="width: 18px; height: 18px; accent-color: #e95420">Span across tapes</label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Up to</span><select value="{{maxTapes}}" onChange="{{onMaxTapes}}" disabled="{{noSpan}}" style="min-width: 100px"><option value="2">2 tapes</option><option value="3">3 tapes</option><option value="4">4 tapes</option></select></label>
+</div></sc-if>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; flex: 0 0 300px">
+<button onClick="{{onAction}}" disabled="{{actionDisabled}}" style="height: 64px; padding: 0 28px; border: 0; border-radius: 8px; color: #fff; display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 18px 'Ubuntu Sans', sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,0.2); {{actionStyle}}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>{{actionLabel}}</button>
+<span class="dim" style="font-size: 12px; text-align: center">{{actionCaption}}</span>
+</div>
+</section>
+
+<section class="card" style="overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; background: #fafafa; border-bottom: 1px solid #dadada"><span class="h">Command</span><span class="dim">{{cmdNote}}</span><span style="flex: 1"></span><button class="btn" onClick="{{toggleCmd}}">{{cmdToggleLabel}}</button><button class="btn" onClick="{{copyCmd}}">Copy</button></div>
+<sc-if value="{{showCmd}}" hint-placeholder-val="{{ true }}"><pre class="mono" style="margin: 0; padding: 14px 16px; background: #300a24; color: #f2f2f2; font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-all">{{cmd}}</pre></sc-if>
+</section>
+
+</div>
+</sc-if>
+
+<sc-if value="{{bcOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.32); z-index: 26; display: flex; justify-content: center; align-items: flex-start; padding-top: 70px">
+<div role="dialog" aria-label="Barcode" style="width: 620px; max-width: calc(100% - 40px); max-height: calc(100% - 110px); display: flex; flex-direction: column; background: #fafafa; border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.35); overflow: hidden">
+<div style="height: 46px; flex: none; display: flex; align-items: center; padding: 0 8px; background: #ebebeb; border-bottom: 1px solid #d6d6d6">
+<button class="btn" onClick="{{closeBarcode}}">Cancel</button>
+<span style="flex: 1; text-align: center; font-weight: 700; font-size: 14px">{{bcTitle}}</span>
+<button class="btn" onClick="{{saveBarcode}}" disabled="{{bcInvalid}}" style="{{bcSaveStyle}}">Save</button>
+</div>
+<div style="flex: 1; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<div class="card" style="padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px">
+<div style="background: #fff; border: 1px solid #cfcfcf; border-radius: 4px; padding: 10px 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 340px">
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; width: 100%">
+<sc-for list="{{bcChars}}" as="c" hint-placeholder-count="8"><span class="mono" style="text-align: center; font-size: 18px; font-weight: 700; padding: 3px 0; border-radius: 2px; {{c.style}}">{{c.ch}}</span></sc-for>
+</div>
+<svg viewBox="{{bcViewBox}}" width="312" height="64" preserveAspectRatio="none" role="img" aria-label="{{bcAria}}"><sc-for list="{{bcBars}}" as="b" hint-placeholder-count="40"><rect x="{{b.x}}" y="0" width="{{b.w}}" height="64" fill="#111"></rect></sc-for></svg>
+</div>
+<span class="dim" style="font-size: 12px">Code 39 label, the format tape libraries scan. Shown at roughly real proportions.</span>
+</div>
+<div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap">
+<label style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 220px"><span class="dim">Volume serial (6 letters or digits)</span><input value="{{bcSerial}}" onChange="{{onBcSerial}}" maxlength="6" aria-label="Volume serial" class="mono" style="height: 34px; box-sizing: border-box; padding: 0 12px; border-radius: 6px; font-size: 16px; letter-spacing: .12em; text-transform: uppercase; color: #3d3d3d; outline: 0; {{bcInputStyle}}"></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Media type</span><select value="{{bcMedia}}" onChange="{{onBcMedia}}" style="min-width: 150px"><option value="L6">L6 · LTO-6</option><option value="L5">L5 · LTO-5</option><option value="LW">LW · LTO-6 WORM</option></select></label>
+<button class="btn" onClick="{{bcNext}}" title="Next unused number in this series">Next Free · {{bcNextText}}</button>
+</div>
+<span style="font-size: 13px; {{bcMsgStyle}}">{{bcMsg}}</span>
+<label style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Description (optional, stored as the tape's text label)</span><input value="{{bcText}}" onChange="{{onBcText}}" placeholder="e.g. Projects archive 2026" maxlength="160" style="height: 34px; box-sizing: border-box; padding: 0 12px; border: 1px solid #cdcdcd; border-radius: 6px; font: 14px 'Ubuntu Sans', sans-serif; color: #3d3d3d"></label>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px"><input type="checkbox" checked="{{bcMam}}" onChange="{{toggleBcMam}}" style="width: 18px; height: 18px; accent-color: #e95420">Write to the cartridge memory, so any drive or library reads the same barcode</label>
+<div style="display: flex; flex-direction: column; gap: 6px"><span class="dim">Commands</span><pre class="mono" style="margin: 0; padding: 12px 14px; border-radius: 8px; background: #300a24; color: #f2f2f2; font-size: 12px; line-height: 1.5; white-space: pre-wrap">{{bcCmd}}</pre></div>
+</div>
+<div style="flex: none; display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid #dadada">
+<span class="dim" style="flex: 1; font-size: 12px">Used barcodes: {{bcUsed}}</span>
+<button class="btn" onClick="{{printBarcode}}" disabled="{{bcInvalid}}">Print Label…</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{infoOpen}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.32); z-index: 25; display: flex; justify-content: center; align-items: flex-start; padding-top: 70px">
+<div role="dialog" aria-label="Tape information" style="width: 760px; max-width: calc(100% - 40px); max-height: calc(100% - 110px); display: flex; flex-direction: column; background: #fafafa; border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.35); overflow: hidden">
+<div style="height: 46px; flex: none; display: flex; align-items: center; padding: 0 8px 0 16px; background: #ebebeb; border-bottom: 1px solid #d6d6d6">
+<span style="flex: 1; text-align: center; font-weight: 700; font-size: 14px; padding-left: 30px">Tape Information · {{infoTitle}}</span>
+<button class="btn flat" aria-label="Close" onClick="{{closeInfo}}" style="width: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"></path></svg></button>
+</div>
+<div style="flex: 1; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 18px">
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{infoTiles}}" as="t" hint-placeholder-count="4"><div class="card" style="padding: 12px 14px"><div class="dim">{{t.k}}</div><div style="font-size: 22px; font-weight: 700; margin-top: 2px">{{t.v}}</div><div class="dim" style="font-size: 12px">{{t.sub}}</div></div></sc-for>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: baseline; gap: 8px"><span class="h">Cartridge Memory</span><span class="mono dim" style="font-size: 12px">sg_read_attr</span></div>
+<sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}"><div class="card" style="overflow: hidden"><sc-for list="{{mamRows}}" as="r" hint-placeholder-count="10"><div style="display: flex; gap: 16px; padding: 9px 14px; font-size: 14px; border-bottom: 1px solid #ececec"><span style="flex: 1">{{r.k}}</span><span class="mono" style="text-align: right; {{r.style}}">{{r.v}}</span></div></sc-for></div></sc-if>
+<sc-if value="{{unloaded}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 16px; font-size: 14px; color: #6e6e6e">Insert a tape to read its cartridge memory.</div></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="display: flex; align-items: baseline; gap: 8px"><span class="h">Drive</span><span class="mono dim" style="font-size: 12px">tapeinfo</span></div>
+<div class="card" style="overflow: hidden"><sc-for list="{{driveRows}}" as="r" hint-placeholder-count="8"><div style="display: flex; gap: 16px; padding: 9px 14px; font-size: 14px; border-bottom: 1px solid #ececec"><span style="flex: 1">{{r.k}}</span><span class="mono" style="text-align: right; {{r.style}}">{{r.v}}</span></div></sc-for></div>
+</div>
+<sc-if value="{{infoRaw}}" hint-placeholder-val="{{ false }}"><pre class="mono" style="margin: 0; padding: 14px 16px; border-radius: 8px; background: #300a24; color: #f2f2f2; font-size: 12px; line-height: 1.5; white-space: pre-wrap">{{rawInfo}}</pre></sc-if>
+</div>
+<div style="flex: none; display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid #dadada; background: #fafafa">
+<button class="btn" onClick="{{toggleRaw}}">{{rawLabel}}</button>
+<span class="dim" style="flex: 1; font-size: 12px">Read with the drive's SCSI generic device, /dev/sg1</span>
+<button class="btn" onClick="{{copyInfo}}">Copy Report</button>
+<button class="btn" onClick="{{refreshInfo}}">Refresh</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.3); white-space: nowrap; z-index: 30">{{toast}}</div>
+</sc-if>
+</div>
+<sc-if value="{{conOpen}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="Console output" style="position: absolute; top: 170px; right: 70px; width: 840px; max-width: calc(100% - 100px); height: 540px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,0.55); border: 1px solid #12040c; background: #300a24; z-index: 40">
+<div style="height: 42px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; background: #ebebeb; border-bottom: 1px solid #c8c8c8">
+<label style="display: flex; align-items: center; gap: 6px; font-size: 13px; width: 200px"><input type="checkbox" checked="{{conFollow}}" onChange="{{toggleFollow}}" style="width: 16px; height: 16px; accent-color: #e95420">Follow output</label>
+<span style="flex: 1; text-align: center; display: flex; flex-direction: column; line-height: 1.2"><strong style="font-size: 13px">Console · {{conTitle}}</strong><span style="font-size: 11px; color: #6e6e6e">{{conSub}}</span></span>
+<span style="width: 200px; display: flex; justify-content: flex-end; gap: 4px"><button class="btn" onClick="{{copyConsole}}" style="height: 30px">Copy</button><button class="btn flat" aria-label="Close console" onClick="{{closeConsole}}" style="width: 30px; height: 30px; padding: 0; justify-content: center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"></path></svg></button></span>
+</div>
+<pre ref="{{conRef}}" class="mono" style="flex: 1; margin: 0; padding: 12px 14px; overflow: auto; color: #f2f2f2; font-size: 12.5px; line-height: 1.5; white-space: pre">{{conText}}</pre>
+<div style="flex: none; display: flex; gap: 10px; align-items: center; padding: 6px 12px; background: #24071b; color: #cdb8c6; font-size: 12px"><span style="width: 8px; height: 8px; border-radius: 4px; {{conDot}}"></span><span style="flex: 1">{{conFoot}}</span><span class="mono">{{conLines}}</span></div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</template>
+<script>
+!function(n){"function"==typeof define&&define.amd?define(n):n()}(function(){var n,t,e,i,r,o,f,u,c,a,s,h,l,p,y,d,v,_="http://www.w3.org/2000/svg",w="http://www.w3.org/1999/xhtml",m=null,g=void 0,b={},k=[],x=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]|zoo|^ord|itera/i,C=Array.isArray;function M(n,t){for(var e in t)n[e]=t[e];return n}function S(n){n&&n.parentNode&&n.parentNode.removeChild(n)}function $(t,e,i){var r,o,f,u={};for(f in e)"key"==f?r=e[f]:"ref"==f?o=e[f]:u[f]=e[f];if(arguments.length>2&&(u.children=arguments.length>3?n.call(arguments,2):i),"function"==typeof t&&t.defaultProps!=m)for(f in t.defaultProps)u[f]===g&&(u[f]=t.defaultProps[f]);return A(t,u,r,o,m)}function A(n,i,r,o,f){var u={type:n,props:i,key:r,ref:o,__k:m,__:m,__b:0,__e:m,__c:m,constructor:g,__v:f==m?++e:f,__i:-1,__u:0};return f==m&&t.vnode!=m&&t.vnode(u),u}function I(n){return n.children}function P(n,t){this.props=n,this.context=t}function E(n,t){if(t==m)return n.__?E(n.__,n.__i+1):m;for(var e;t<n.__k.length;t++)if((e=n.__k[t])!=m&&e.__e!=m)return e.__e;return"function"==typeof n.type?E(n):m}function F(n){if(n.__P&&n.__d){var e=n.__v,i=e.__e,r=[],o=[],f=M({},e);f.__v=e.__v+1,t.vnode&&t.vnode(f),B(n.__P,f,e,n.__n,n.__P.namespaceURI,32&e.__u?[i]:m,r,i==m?E(e):i,!!(32&e.__u),o),f.__v=e.__v,f.__.__k[f.__i]=f,G(r,f,o),e.__e=e.__=null,f.__e!=i&&H(f)}}function H(n){if((n=n.__)!=m&&n.__c!=m)return n.__e=n.__c.base=m,n.__k.some(function(t){if(t!=m&&t.__e!=m)return n.__e=n.__c.base=t.__e}),H(n)}function L(n){(!n.__d&&(n.__d=!0)&&r.push(n)&&!T.__r++||o!=t.debounceRendering)&&((o=t.debounceRendering)||f)(T)}function T(){try{for(var n,t=1;r.length;)r.length>t&&r.sort(u),n=r.shift(),t=r.length,F(n)}finally{r.length=T.__r=0}}function j(n,t,e,i,r,o,f,u,c,a,s){var h,l,p,y,d,v,_=i&&i.__k||k,w=t.length;for(c=O(e,t,_,c,w),h=0;h<w;h++)(p=e.__k[h])!=m&&(l=-1!=p.__i&&_[p.__i]||b,p.__i=h,v=B(n,p,l,r,o,f,u,c,a,s),y=p.__e,p.ref&&l.ref!=p.ref&&(l.ref&&Q(l.ref,m,p),s.push(p.ref,p.__c||y,p)),d==m&&y!=m&&(d=y),4&p.__u?(c=V(p,c,n),l.__e&&(l.__e=m)):"function"==typeof p.type&&v!==g?c=v:y&&(c=y.nextSibling),p.__u&=-7);return e.__e=d,c}function O(n,t,e,i,r){var o,f,u,c,a,s=e.length,h=s,l=0;for(n.__k=new Array(r),o=0;o<r;o++)(f=t[o])!=m&&"boolean"!=typeof f&&"function"!=typeof f?("string"==typeof f||"number"==typeof f||"bigint"==typeof f||f.constructor==String?f=n.__k[o]=A(m,f,m,m,m):C(f)?f=n.__k[o]=A(I,{children:f},m,m,m):f.constructor===g&&f.__b>0?f=n.__k[o]=A(f.type,f.props,f.key,f.ref?f.ref:m,f.__v):n.__k[o]=f,c=o+l,f.__=n,f.__b=n.__b+1,a=f.__i=z(f,e,c,h),u=m,-1!=a&&(h--,(u=e[a])&&(u.__u|=2)),u==m||u.__v==m?(-1==a&&(r>s?l--:r<s&&l++),"function"!=typeof f.type&&(f.__u|=4)):a!=c&&(a==c-1?l--:a==c+1?l++:(a>c?l--:l++,f.__u|=4))):n.__k[o]=m;if(h)for(o=0;o<s;o++)(u=e[o])!=m&&0==(2&u.__u)&&(u.__e==i&&(i=E(u)),U(u,u));return i}function V(n,t,e){var i,r;if("function"==typeof n.type){for(i=n.__k,r=0;i&&r<i.length;r++)i[r]&&(i[r].__=n,t=V(i[r],t,e));return t}n.__e!=t&&(t&&n.type&&!t.parentNode&&(t=E(n)),t=e.insertBefore(n.__e,t||m));do{t=t&&t.nextSibling}while(t!=m&&8==t.nodeType);return t}function z(n,t,e,i){var r,o,f,u=n.key,c=n.type,a=t[e],s=a!=m&&0==(2&a.__u);if(a===m&&null==u||s&&u==a.key&&c==a.type)return e;if(i>(s?1:0))for(r=e-1,o=e+1;r>=0||o<t.length;)if((a=t[f=r>=0?r--:o++])!=m&&0==(2&a.__u)&&u==a.key&&c==a.type)return f;return-1}function N(n,t,e){"-"==t[0]?n.setProperty(t,e==m?"":e):n[t]=e==m?"":"number"!=typeof e||x.test(t)?e:e+"px"}function R(n,t,e,i,r){var o,f;n:if("style"==t)if("string"==typeof e)n.style.cssText=e;else{if("string"==typeof i&&(n.style.cssText=i=""),i)for(t in i)e&&t in e||N(n.style,t,"");if(e)for(t in e)i&&e[t]==i[t]||N(n.style,t,e[t])}else if("o"==t[0]&&"n"==t[1])o=t!=(t=t.replace(h,"$1")),f=t.toLowerCase(),t=f in n||"onFocusOut"==t||"onFocusIn"==t?f.slice(2):t.slice(2),n.l||(n.l={}),n.l[t+o]=e,e?i?e[s]=i[s]:(e[s]=l,n.addEventListener(t,o?y:p,o)):n.removeEventListener(t,o?y:p,o);else{if(r==_)t=t.replace(/xlink(H|:h)/,"h").replace(/sName$/,"s");else if("width"!=t&&"height"!=t&&"href"!=t&&"list"!=t&&"form"!=t&&"tabIndex"!=t&&"download"!=t&&"rowSpan"!=t&&"colSpan"!=t&&"role"!=t&&"popover"!=t&&t in n)try{n[t]=e==m?"":e;break n}catch(n){}"function"==typeof e||(e==m||!1===e&&"-"!=t[4]?n.removeAttribute(t):n.setAttribute(t,"popover"==t&&1==e?"":e))}}function q(n){return function(e){if(this.l){var i=this.l[e.type+n];if(e[a]==m)e[a]=l++;else if(e[a]<i[s])return;return i(t.event?t.event(e):e)}}}function B(n,e,i,r,o,f,u,c,a,s){var h,l,p,y,d,v,_,w,b,x,$,A,F,H,L,T,O=e.type;if(e.constructor!==g)return m;128&i.__u&&(a=!!(32&i.__u),f=[c=e.__e=i.__e]),(h=t.__b)&&h(e);n:if("function"==typeof O){l=u.length;try{if(b=e.props,x=O.prototype&&O.prototype.render,$=(h=O.contextType)&&r[h.__c],A=h?$?$.props.value:h.__:r,i.__c?w=(p=e.__c=i.__c).__=p.__E:(x?e.__c=p=new O(b,A):(e.__c=p=new P(b,A),p.constructor=O,p.render=W),$&&$.sub(p),p.state||(p.state={}),p.__n=r,y=p.__d=!0,p.__h=[],p._sb=[]),x&&p.__s==m&&(p.__s=p.state),x&&O.getDerivedStateFromProps!=m&&(p.__s==p.state&&(p.__s=M({},p.__s)),M(p.__s,O.getDerivedStateFromProps(b,p.__s))),d=p.props,v=p.state,p.__v=e,y)x&&O.getDerivedStateFromProps==m&&p.componentWillMount!=m&&p.componentWillMount(),x&&p.componentDidMount!=m&&p.__h.push(p.componentDidMount);else{if(x&&O.getDerivedStateFromProps==m&&b!==d&&p.componentWillReceiveProps!=m&&p.componentWillReceiveProps(b,A),e.__v==i.__v||!p.__e&&p.shouldComponentUpdate!=m&&!1===p.shouldComponentUpdate(b,p.__s,A)){e.__v!=i.__v&&(p.props=b,p.state=p.__s,p.__d=!1),e.__e=i.__e,e.__k=i.__k,e.__k.some(function(n){n&&(n.__=e)}),k.push.apply(p.__h,p._sb),p._sb=[],p.__h.length&&u.push(p),c=E(i);break n}p.componentWillUpdate!=m&&p.componentWillUpdate(b,p.__s,A),x&&p.componentDidUpdate!=m&&p.__h.push(function(){p.componentDidUpdate(d,v,_)})}if(p.context=A,p.props=b,p.__P=n,p.__e=!1,F=t.__r,H=0,x)p.state=p.__s,p.__d=!1,F&&F(e),h=p.render(p.props,p.state,p.context),k.push.apply(p.__h,p._sb),p._sb=[];else do{p.__d=!1,F&&F(e),h=p.render(p.props,p.state,p.context),p.state=p.__s}while(p.__d&&++H<25);p.state=p.__s,p.getChildContext!=m&&(r=M(M({},r),p.getChildContext())),x&&!y&&p.getSnapshotBeforeUpdate!=m&&(_=p.getSnapshotBeforeUpdate(d,v)),L=h!=m&&h.type===I&&h.key==m?J(h.props.children):h,c=j(n,C(L)?L:[L],e,i,r,o,f,u,c,a,s),p.base=e.__e,e.__u&=-161,p.__h.length&&u.push(p),w&&(p.__E=p.__=m)}catch(n){if(u.length=l,e.__v=m,a||f!=m){if(n.then){for(e.__u|=a?160:128;c&&8==c.nodeType&&c.nextSibling;)c=c.nextSibling;f!=m&&(f[f.indexOf(c)]=m),e.__e=c}else if(f!=m)for(T=f.length;T--;)S(f[T])}else e.__e=i.__e;e.__k==m&&(e.__k=i.__k||[]),n.then||D(e),t.__e(n,e,i)}}else f==m&&e.__v==i.__v?(e.__k=i.__k,e.__e=i.__e):c=e.__e=K(i.__e,e,i,r,o,f,u,a,s);return(h=t.diffed)&&h(e),128&e.__u?void 0:c}function D(n){n&&(n.__c&&(n.__c.__e=!0),n.__k&&n.__k.some(D))}function G(n,e,i){for(var r=0;r<i.length;r++)Q(i[r],i[++r],i[++r]);t.__c&&t.__c(e,n),n.some(function(e){try{n=e.__h,e.__h=[],n.some(function(n){n.call(e)})}catch(n){t.__e(n,e.__v)}})}function J(n){return"object"!=typeof n||n==m||n.__b>0?n:C(n)?n.map(J):n.constructor!==g?null:M({},n)}function K(e,i,r,o,f,u,c,a,s){var h,l,p,y,d,v,k,x=r.props||b,M=i.props,$=i.type;if("svg"==$?f=_:"math"==$?f="http://www.w3.org/1998/Math/MathML":f||(f=w),u!=m)for(h=0;h<u.length;h++)if((d=u[h])&&"setAttribute"in d==!!$&&($?d.localName==$:3==d.nodeType)){e=d,u[h]=m;break}if(e==m){if($==m)return document.createTextNode(M);e=document.createElementNS(f,$,M.is&&M),a&&(t.__m&&t.__m(i,u),a=!1),u=m}if($==m)x===M||a&&e.data==M||(e.data=M);else{if(u="textarea"==$&&M.defaultValue!=m?m:u&&n.call(e.childNodes),!a&&u!=m)for(x={},h=0;h<e.attributes.length;h++)x[(d=e.attributes[h]).name]=d.value;for(h in x)d=x[h],"dangerouslySetInnerHTML"==h?p=d:"children"==h||h in M||"value"==h&&"defaultValue"in M||"checked"==h&&"defaultChecked"in M||R(e,h,m,d,f);for(h in M)d=M[h],"children"==h?y=d:"dangerouslySetInnerHTML"==h?l=d:"value"==h?v=d:"checked"==h?k=d:a&&"function"!=typeof d||x[h]===d||R(e,h,d,x[h],f);if(l)a||p&&(l.__html==p.__html||l.__html==e.innerHTML)||(e.innerHTML=l.__html),i.__k=[];else if(p&&(e.innerHTML=""),j("template"==i.type?e.content:e,C(y)?y:[y],i,r,o,"foreignObject"==$?w:f,u,c,u?u[0]:r.__k&&E(r,0),a,s),u!=m)for(h=u.length;h--;)S(u[h]);a&&"textarea"!=$||(h="value","progress"==$&&v==m?e.removeAttribute("value"):v!=g&&(v!==e[h]||"progress"==$&&!v||"option"==$&&v!=x[h])&&R(e,h,v,x[h],f),h="checked",k!=g&&k!=e[h]&&R(e,h,k,x[h],f))}return e}function Q(n,e,i){try{if("function"==typeof n){var r="function"==typeof n.__u;r&&n.__u(),r&&e==m||(n.__u=n(e))}else n.current=e}catch(n){t.__e(n,i)}}function U(n,e,i){var r,o;if(t.unmount&&t.unmount(n),(r=n.ref)&&(r.current&&r.current!=n.__e||Q(r,m,e)),(r=n.__c)!=m){if(r.componentWillUnmount)try{r.componentWillUnmount()}catch(n){t.__e(n,e)}r.base=r.__P=r.__n=m}if(r=n.__k)for(o=0;o<r.length;o++)r[o]&&U(r[o],e,i||"function"!=typeof n.type);i||S(n.__e),n.__c=n.__=n.__e=g}function W(n,t,e){return this.constructor(n,e)}function X(e,i,r){var o,f,u,c;i==document&&(i=document.documentElement),t.__&&t.__(e,i),f=(o="function"==typeof r)?m:r&&r.__k||i.__k,u=[],c=[],B(i,e=(!o&&r||i).__k=$(I,m,[e]),f||b,b,i.namespaceURI,!o&&r?[r]:f?m:i.firstChild?n.call(i.childNodes):m,u,!o&&r?r:f?f.__e:i.firstChild,o,c),G(u,e,c),e.props.children=m}n=k.slice,t={__e:function(n,t,e,i){for(var r,o,f;t=t.__;)if((r=t.__c)&&!r.__)try{if((o=r.constructor)&&o.getDerivedStateFromError!=m&&(r.setState(o.getDerivedStateFromError(n)),f=r.__d),r.componentDidCatch!=m&&(r.componentDidCatch(n,i||{}),f=r.__d),f)return r.__E=r}catch(t){n=t}throw n}},e=0,i=function(n){return n!=m&&n.constructor===g},P.prototype.setState=function(n,t){var e;e=this.__s!=m&&this.__s!=this.state?this.__s:this.__s=M({},this.state),"function"==typeof n&&(n=n(M({},e),this.props)),n&&M(e,n),n!=m&&this.__v&&(t&&this._sb.push(t),L(this))},P.prototype.forceUpdate=function(n){this.__v&&(this.__e=!0,n&&this.__h.push(n),L(this))},P.prototype.render=I,r=[],f="function"==typeof Promise?Promise.prototype.then.bind(Promise.resolve()):setTimeout,u=function(n,t){return n.__v.__b-t.__v.__b},T.__r=0,c=Math.random().toString(8),a="__d"+c,s="__a"+c,h=/(PointerCapture)$|Capture$/i,l=0,p=q(!1),y=q(!0),d=0,v={__proto__:null,render:X,hydrate:function n(t,e){X(t,e,n)},createElement:$,h:$,Fragment:I,createRef:function(){return{current:m}},isValidElement:i,Component:P,cloneElement:function(t,e,i){var r,o,f,u,c=M({},t.props);for(f in t.type&&t.type.defaultProps&&(u=t.type.defaultProps),e)"key"==f?r=e[f]:"ref"==f?o=e[f]:c[f]=e[f]===g&&u!=g?u[f]:e[f];return arguments.length>2&&(c.children=arguments.length>3?n.call(arguments,2):i),A(t.type,c,r||t.key,o||t.ref,m)},createContext:function(n){function t(n){var e,i;return this.getChildContext||(e=new Set,(i={})[t.__c]=this,this.getChildContext=function(){return i},this.componentWillUnmount=function(){e=m},this.shouldComponentUpdate=function(n){this.props.value!=n.value&&e.forEach(function(n){n.__e=!0,L(n)})},this.sub=function(n){e.add(n);var t=n.componentWillUnmount;n.componentWillUnmount=function(){e&&e.delete(n),t&&t.call(n)}}),n.children}return t.__c="__cC"+d++,t.__=n,t.Provider=t.__l=(t.Consumer=function(n,t){return n.children(t)}).contextType=t,t},toChildArray:function n(t,e){return e=e||[],t==m||"boolean"==typeof t||(C(t)?t.some(function(t){n(t,e)}):e.push(t)),e},options:t},typeof module<"u"?module.exports=v:self.preact=v});
+//# sourceMappingURL=preact.min.umd.js.map
+
+</script>
+<script>
+/* Minimal runtime for the exported Tape Writer prototype.
+   Renders the design's template ({{holes}}, <sc-if>, <sc-for>) with Preact. */
+(function () {
+  var h = preact.h, Fragment = preact.Fragment, PComponent = preact.Component;
+  var HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  var WHOLE = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+
+  function lookup(path, scopes) {
+    path = path.trim();
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    if (path === 'null') return null;
+    if (/^-?\d+(\.\d+)?$/.test(path)) return Number(path);
+    if (/^'.*'$|^".*"$/.test(path)) return path.slice(1, -1);
+    var parts = path.split('.');
+    var base;
+    for (var i = scopes.length - 1; i >= 0; i--) {
+      var sc = scopes[i];
+      if (sc != null && typeof sc === 'object' && parts[0] in sc) { base = sc[parts[0]]; break; }
+    }
+    for (var k = 1; k < parts.length; k++) { if (base == null) return undefined; base = base[parts[k]]; }
+    return base;
+  }
+  function str(x) { return x == null ? '' : String(x); }
+  function attrVal(v, scopes) {
+    var m = v.match(WHOLE);
+    if (m) return lookup(m[1], scopes);
+    if (v.indexOf('{{') >= 0) return v.replace(HOLE, function (_, p) { return str(lookup(p, scopes)); });
+    return v;
+  }
+  function kids(node, scopes, out) {
+    for (var c = node.firstChild; c; c = c.nextSibling) conv(c, scopes, out);
+  }
+  function conv(node, scopes, out) {
+    if (node.nodeType === 3) {
+      var t = node.nodeValue;
+      out.push(t.indexOf('{{') < 0 ? t : t.replace(HOLE, function (_, p) { return str(lookup(p, scopes)); }));
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    var tag = node.localName;
+    if (tag === 'sc-if') {
+      if (attrVal(node.getAttribute('value') || '', scopes)) kids(node, scopes, out);
+      return;
+    }
+    if (tag === 'sc-for') {
+      var list = attrVal(node.getAttribute('list') || '', scopes) || [];
+      var as = node.getAttribute('as') || 'item';
+      for (var i = 0; i < list.length; i++) {
+        var sc = {}; sc[as] = list[i]; sc.$index = i;
+        kids(node, scopes.concat([sc]), out);
+      }
+      return;
+    }
+    var props = {};
+    var typeAttr = (node.getAttribute('type') || '').toLowerCase();
+    for (var a = 0; a < node.attributes.length; a++) {
+      var at = node.attributes[a], name = at.name;
+      if (name.indexOf('hint-') === 0) continue;
+      var val = attrVal(at.value, scopes);
+      var lname = name.toLowerCase();
+      if (lname.indexOf('on') === 0) {
+        if (lname === 'ondoubleclick') name = 'ondblclick';
+        else if (lname === 'onchange' && (tag === 'textarea' || (tag === 'input' && typeAttr !== 'checkbox' && typeAttr !== 'radio'))) name = 'oninput';
+        else name = lname;
+        if (typeof val !== 'function') continue;
+      }
+      props[name] = val;
+    }
+    var children = [];
+    kids(node, scopes, children);
+    out.push(h.apply(null, [tag, props].concat(children)));
+  }
+
+  window.DCLogic = function DCLogic(props) {
+    this.props = props || {};
+    if (!this.state) this.state = {};
+  };
+  window.DCLogic.prototype.setState = function (u, cb) {
+    var patch = typeof u === 'function' ? u(this.state, this.props) : u;
+    if (patch) this.state = Object.assign({}, this.state, patch);
+    if (this._host) this._host.setState({ tick: (this._tick = (this._tick || 0) + 1) });
+    if (cb) cb();
+  };
+  window.DCLogic.prototype.forceUpdate = function () { if (this._host) this._host.forceUpdate(); };
+
+  window.mountDC = function (LogicClass, templateEl, mountEl) {
+    var root = templateEl.content;
+    function Host() { PComponent.call(this); this.L = new LogicClass({}); this.L._host = this; }
+    Host.prototype = Object.create(PComponent.prototype);
+    Host.prototype.constructor = Host;
+    Host.prototype.componentDidMount = function () { if (this.L.componentDidMount) this.L.componentDidMount(); };
+    Host.prototype.componentDidUpdate = function () { if (this.L.componentDidUpdate) this.L.componentDidUpdate(); };
+    Host.prototype.componentWillUnmount = function () { if (this.L.componentWillUnmount) this.L.componentWillUnmount(); };
+    Host.prototype.render = function () {
+      var out = [];
+      kids(root, [this.L.renderVals()], out);
+      return h.apply(null, [Fragment, null].concat(out));
+    };
+    preact.render(h(Host, null), mountEl);
+  };
+})();
+
+</script>
+<script>
+
+class Component extends DCLogic {
+  state = this.initState();
+
+  data() {
+    if (this._d) return this._d;
+    var Dir = function (name, date, children) {
+      var size = 0, count = 0;
+      children.forEach(function (c) { size += c.size; count += c.count; });
+      return { name: name, date: date, size: size, count: count, children: children };
+    };
+    var Bulk = function (name, date, size, count, ext) { return { name: name, date: date, size: size, count: count, bulk: ext }; };
+    var File = function (name, size, date) { return { name: name, size: size, date: date, count: 1 }; };
+    var home = Dir('sam', '', [
+      Dir('Documents', '9 Dec 2026', [File('tape-inventory.ods', 0.0002, '9 Dec 2026'), File('restore-notes.md', 0.00001, '2 Dec 2026'), Bulk('Invoices', '1 Dec 2026', 0.84, 312, 'pdf')]),
+      Bulk('Videos', '7 Dec 2026', 342.6, 128, 'mp4'),
+      Bulk('Desktop', '8 Dec 2026', 1.1, 24, 'png'),
+      File('notes.txt', 0.000004, '13 Dec 2026')
+    ]);
+    var nas = Dir('nas-archive', '', [
+      Dir('2026', '8 Dec 2026', [
+        Dir('Projects_2026', '8 Dec 2026', [Bulk('Brand_refresh', '3 Dec 2026', 210.3, 2804, 'psd'), Bulk('Website_v4', '8 Dec 2026', 188.6, 3120, 'png'), Bulk('Q4_campaign', '6 Dec 2026', 213.5, 2290, 'mov')]),
+        Dir('Camera_raw_Nov', '30 Nov 2026', [Bulk('Day_01', '10 Nov 2026', 180.2, 2040, 'arw'), Bulk('Day_02', '11 Nov 2026', 175.4, 1986, 'arw'), Bulk('Day_03', '12 Nov 2026', 185.2, 2096, 'arw')]),
+        Dir('Client_deliverables', '6 Dec 2026', [Bulk('North_Studio', '6 Dec 2026', 600, 412, 'mov'), Bulk('Harbour_Films', '2 Dec 2026', 520, 388, 'mov')]),
+        Bulk('Audio_stems', '28 Nov 2026', 86.3, 96, 'wav'),
+        Bulk('Renders', '5 Dec 2026', 208.5, 1440, 'exr'),
+        File('render_final_v3.mov', 48.6, '4 Dec 2026'),
+        File('render_final_v2.mov', 47.9, '1 Dec 2026'),
+        File('LICENSES.pdf', 0.0021, '12 Nov 2026'),
+        File('checksums.sha256', 0.0014, '8 Dec 2026')
+      ]),
+      Dir('2025', '20 Dec 2025', [Bulk('Projects_2025', '18 Dec 2025', 702.4, 9120, 'psd'), Bulk('Camera_raw_2025', '20 Dec 2025', 1310.7, 15400, 'arw')])
+    ]);
+    var raid = Dir('media-raid', '', [Bulk('Film_scans', '1 Oct 2026', 1430, 5200, 'dpx'), Bulk('Masters_2025', '12 Jan 2026', 980, 140, 'mxf')]);
+    var other = Dir('Other Locations', '', [nas, raid]);
+    var tape = [
+      Dir('Projects_Q3_archive', '2 Nov 2026', [Bulk('Q3_brand', '14 Sep 2026', 200, 2400, 'psd'), Bulk('Q3_web', '30 Sep 2026', 212, 2720, 'png')]),
+      Dir('Camera_raw_Oct', '20 Nov 2026', [Bulk('Oct_day_01', '8 Oct 2026', 220, 2500, 'arw'), Bulk('Oct_day_02', '9 Oct 2026', 228, 2580, 'arw')])
+    ];
+    tape[0].root = 'mnt/truenas/projects/';
+    tape[1].root = 'mnt/truenas/camera/';
+    tape[1].uncat = true;
+    this._d = { Dir: Dir, roots: { home: home, nas: nas, raid: raid, other: other }, tape: tape };
+    return this._d;
+  }
+
+  initState() {
+    var d = this.data();
+    var y = d.roots.nas.children[0].children;
+    var src = function (n) { return '/mnt/nas-archive/2026/' + n.name; };
+    return {
+      loaded: true, busy: null, position: 'End of data · after file 2', mode: 'write',
+      loc: { root: 'nas', path: ['2026'] }, back: [], fwd: [], sel: [], searchOpen: false, query: '',
+      queue: [y[0], y[1], y[5]].map(function (n) { return { node: n, src: src(n) }; }),
+      restore: [], tape: d.tape.slice(), dragOver: false,
+      label: 'ARC042L6', startPct: '80', resumePct: '0', lockMem: false, span: false, maxTapes: '2', showCmd: true,
+      buffer: '16 GiB', block: '1 MiB', verify: false, enc: false, method: 'tar', cipher: 'age · X25519 / scrypt',
+      key: 'correcthorsebatterystaple', showKey: false, keyFile: '', dest: '/home/sam/Restore',
+      bcOpen: false, bcNew: false, bcSerial: '', bcMedia: 'L6', bcText: '', bcMam: true,
+      hwComp: true, infoOpen: false, infoRaw: false, pending: [], history: [], jobsOpen: false, busyTitle: '', busyId: 0, busyCmd: '', conFor: 0, conFollow: true,
+      mam: { ARC042L6: { loads: 37, wLife: 23456789, rLife: 4812330, wLoad: 0, rLoad: 0, inits: 2, serial: 'CR6K042L6A', date: '20240311', text: 'Archive 2026 · set A' } },
+      job: null, eraseArmed: false, menuOpen: false, min: false, max: false, closed: false, toast: ''
+    };
+  }
+
+  componentDidUpdate() { if (this._conEl && this.state.conFollow) this._conEl.scrollTop = this._conEl.scrollHeight; }
+  componentWillUnmount() { clearInterval(this._t); clearTimeout(this._b); clearTimeout(this._tt); clearTimeout(this._e); }
+
+  fmt(gb) {
+    if (gb <= 0) return '0 GB';
+    if (gb >= 1000) return (gb / 1000).toFixed(2) + ' TB';
+    if (gb >= 1) return gb.toFixed(1) + ' GB';
+    if (gb >= 0.001) return (gb * 1000).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(gb * 1e6)) + ' KB';
+  }
+  num(n) { return n.toLocaleString('en-GB'); }
+  eta(gb) {
+    var sec = gb * 1000 / 160, h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    return h ? h + ' h ' + (m < 10 ? '0' : '') + m + ' m' : Math.max(1, m) + ' m';
+  }
+  today() {
+    var d = new Date(), m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return d.getDate() + ' ' + m[d.getMonth()] + ' ' + d.getFullYear();
+  }
+  isDir(n) { return !!(n.children || n.bulk); }
+  kids(n) {
+    if (n.uncat && !n.scanned) return [];
+    if (n.children) return n.children;
+    if (!n.bulk) return [];
+    if (!n._gen) {
+      var per = n.size / n.count, k = Math.min(6, n.count), out = [];
+      for (var i = 1; i <= k; i++) out.push({ name: n.name.toLowerCase() + '_' + ('000' + i).slice(-4) + '.' + n.bulk, size: per, date: n.date, count: 1 });
+      n._gen = out; n.more = n.count - k;
+    }
+    return n._gen;
+  }
+  rootNode(r) { return r === 'tape' ? this.data().Dir(this.state.label, '', this.state.tape) : this.data().roots[r]; }
+  base(r) { return { home: '/home/sam', nas: '/mnt/nas-archive', raid: '/mnt/media-raid', other: '/mnt', tape: this.state.label + ':' }[r]; }
+  find(loc) {
+    var n = this.rootNode(loc.root);
+    for (var i = 0; n && i < loc.path.length; i++) {
+      var p = loc.path[i];
+      n = this.kids(n).filter(function (c) { return c.name === p; })[0];
+    }
+    return n;
+  }
+  src(loc, name) { return this.base(loc.root) + '/' + loc.path.concat([name]).join('/'); }
+
+  bumpMam(label, f) {
+    var m = Object.assign({}, this.state.mam);
+    var cur = Object.assign({ loads: 1, wLife: 0, rLife: 0, wLoad: 0, rLoad: 0, inits: 1, serial: 'CR6K' + label.slice(3) + 'B', date: '20250902' }, m[label] || {});
+    Object.keys(f).forEach(function (k) { cur[k] = (k === 'set') ? cur[k] : (cur[k] || 0) + f[k]; });
+    m[label] = cur;
+    return m;
+  }
+
+  showToast(t) {
+    this.setState({ toast: t });
+    clearTimeout(this._tt);
+    this._tt = setTimeout(() => this.setState({ toast: '' }), 3200);
+  }
+  now() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  nid() { this._id = (this._id || 0) + 1; return this._id; }
+  log(title, result, status, lines, jobId) {
+    var h = { id: this.nid(), title: title, result: result, status: status, at: this.now(), lines: lines || [], jobId: jobId || 0 };
+    this.setState(function (st) { return { history: [h].concat(st.history).slice(0, 8) }; });
+  }
+  enqueue(e) {
+    e.id = this.nid();
+    if (this.state.job || this.state.busy) {
+      this.setState(function (st) { return { pending: st.pending.concat([e]), menuOpen: false }; });
+      this.showToast(e.title + ' queued · starts after the current job');
+      return;
+    }
+    this.dispatch(e, this.state);
+  }
+  dispatch(e, v) {
+    if (e.needsTape && !v.loaded) { this.log(e.title, 'Skipped: no tape in the drive', 'failed', ['$ ' + (e.cmd || this.opCmd(e.title)).split('\n')[0], 'mt: /dev/nst0: No medium found', '', '[exit 1]'], e.id); this.next(v); return; }
+    if (e.type === 'op') { this.runOp(e); return; }
+    var extra = Object.assign({ title: e.title, id: e.id, started: this.now(), cmd: e.cmd || '' }, e.extra || {});
+    if (e.kind === 'write') {
+      var used = v.tape.reduce(function (a, t) { return a + t.size; }, 0), free = 2500 - used;
+      if (e.total > free) {
+        if (!e.span) { this.log(e.title, "Skipped: doesn't fit on " + v.label, 'failed', ['# not started: ' + this.fmt(e.total) + ' needs more than the ' + this.fmt(free) + ' left on ' + v.label], e.id); this.next(v); return; }
+        extra.splitAt = free / e.total;
+      }
+    }
+    this.startJob(e.kind, e.total, extra);
+  }
+  next(v) {
+    v = v || this.state;
+    if (!v.pending.length) return;
+    var e = v.pending[0], rest = v.pending.slice(1);
+    this.setState({ pending: rest });
+    this.dispatch(e, Object.assign({}, v, { pending: rest, job: null, busy: null }));
+  }
+  run(label, ms, after, title, needsTape) {
+    this.enqueue({ type: 'op', label: label, ms: ms, after: after, title: title || label.replace('…', ''), needsTape: !!needsTape });
+  }
+  runOp(e) {
+    this.setState({ busy: e.label, busyTitle: e.title, busyId: e.id, busyCmd: this.opCmd(e.title), menuOpen: false });
+    clearTimeout(this._b);
+    this._b = setTimeout(() => {
+      var r = e.after() || {};
+      var changes = Object.assign({ busy: null }, r.state || {});
+      this.setState(changes);
+      if (r.toast) this.showToast(r.toast);
+      this.log(e.title, r.toast || 'Done', 'done', this.opLines(e.title, true), e.id);
+      this.next(Object.assign({}, this.state, changes));
+    }, e.ms);
+  }
+  usedBarcodes() {
+    var m = this.state.mam, out = Object.keys(m);
+    ['ARC040L6', 'ARC041L6'].forEach(function (b) { if (out.indexOf(b) < 0) out.push(b); });
+    return out.sort();
+  }
+  nextFree(prefix) {
+    var used = this.usedBarcodes(), n = 0;
+    used.forEach(function (b) { if (b.slice(0, 3) === prefix) { var k = parseInt(b.slice(3, 6), 10); if (k > n) n = k; } });
+    return prefix + ('000' + (n + 1)).slice(-3);
+  }
+  openBc(isNew) {
+    var lb = this.state.label, m = this.state.mam[lb] || {};
+    this.setState({ bcOpen: true, bcNew: isNew, bcSerial: isNew ? this.nextFree(lb.slice(0, 3)) : lb.slice(0, 6), bcMedia: lb.slice(6) || 'L6', bcText: isNew ? '' : (m.text || ''), bcMam: true });
+  }
+  code39(text) {
+    var T = { '0': '000110100', '1': '100100001', '2': '001100001', '3': '101100000', '4': '000110001', '5': '100110000', '6': '001110000', '7': '000100101', '8': '100100100', '9': '001100100',
+      A: '100001001', B: '001001001', C: '101001000', D: '000011001', E: '100011000', F: '001011000', G: '000001101', H: '100001100', I: '001001100', J: '000011100', K: '100000011', L: '001000011', M: '101000010',
+      N: '000010011', O: '100010010', P: '001010010', Q: '000000111', R: '100000110', S: '001000110', T: '000010110', U: '110000001', V: '011000001', W: '111000000', X: '010010001', Y: '110010000', Z: '011010000', '*': '010010100' };
+    var bars = [], x = 10, nw = 2, ww = 5;
+    ('*' + text + '*').split('').forEach(function (ch) {
+      var pat = T[ch] || T['*'];
+      for (var i = 0; i < 9; i++) { var w = pat[i] === '1' ? ww : nw; if (i % 2 === 0) bars.push({ x: x, w: w }); x += w; }
+      x += nw;
+    });
+    return { bars: bars, width: x + 8 };
+  }
+  setComp(on, why) {
+    if (!this.state.loaded || this.state.hwComp === on) return;
+    var self = this;
+    this.run('Setting compression…', 800, function () {
+      return { state: { hwComp: on }, toast: why === 'auto' ? 'Hardware compression turned off: encrypted data can\'t be compressed' : 'Hardware compression ' + (on ? 'on' : 'off') };
+    }, 'Compression ' + (on ? 'on' : 'off') + ' (mt compression ' + (on ? 1 : 0) + ')', true);
+  }
+  opCmd(title) {
+    var t = title || '', dev = '/dev/nst0';
+    if (/^Rewind/.test(t)) return 'sudo mt -f ' + dev + ' rewind';
+    if (/^Eject/.test(t)) return 'sudo mt -f ' + dev + ' offline';
+    if (/^Seek/.test(t)) return 'sudo mt -f ' + dev + ' eod';
+    if (/^Load/.test(t)) return 'sudo mt -f ' + dev + ' load';
+    if (/^Refresh/.test(t)) return 'sudo mt -f ' + dev + ' status';
+    if (/^Erase/.test(t)) return 'sudo mt -f ' + dev + ' rewind && sudo mt -f ' + dev + ' erase';
+    if (/^Read tape info/.test(t)) return 'sudo tapeinfo -f /dev/sg1 && sudo sg_read_attr /dev/sg1';
+    if (/^Compression/.test(t)) return 'sudo mt -f ' + dev + ' compression ' + (/on/.test(t.split(' (')[0]) ? 1 : 0);
+    if (/^Write barcode/.test(t)) return 'sudo sg_write_attr /dev/sg1 BarCode=' + t.split(' ').pop();
+    return '# ' + t;
+  }
+  opLines(title, done) {
+    var c = this.opCmd(title), out = ['$ ' + c];
+    if (/status$/.test(c)) out.push('SCSI 2 tape drive:', 'File number=' + this.state.tape.length + ', block number=0, partition=0.', 'Tape block size 0 bytes. Density code 0x5a (LTO-6).', 'Soft error count since last status=0', 'General status bits on (81010000):', ' EOF ONLINE IM_REP_EN');
+    else if (/tapeinfo/.test(c)) out.push('Product Type: Tape Drive', "Vendor ID: 'HP      '", "Product ID: 'Ultrium 6-SCSI  '", 'Ready: yes', '…', 'Attribute values:', '  Load count: ' + ((this.state.mam[this.state.label] || {}).loads || 0), '  …');
+    out.push('', done ? '[exit 0]' : '… running');
+    return out;
+  }
+  memberPaths(items, from, to) {
+    var self = this, out = [], idx = 0;
+    var walk = function (node, prefix) {
+      if (idx >= to) return;
+      if (node.count + idx <= from) { idx += node.count; return; }
+      if (!node.children && !node.bulk) { if (idx >= from) out.push(prefix + node.name); idx++; return; }
+      if (node.bulk) {
+        var start = Math.max(0, from - idx), end = Math.min(node.count, to - idx), low = node.name.toLowerCase();
+        for (var i = start; i < end; i++) out.push(prefix + node.name + '/' + low + '_' + ('0000' + (i + 1)).slice(-5) + '.' + node.bulk);
+        idx += node.count; return;
+      }
+      node.children.forEach(function (c) { walk(c, prefix + node.name + '/'); });
+    };
+    (items || []).forEach(function (it) { var dir = it.src.replace(/^\//, '').split('/').slice(0, -1).join('/'); walk(it.node, dir ? dir + '/' : ''); });
+    return out;
+  }
+  jobLines(j, done) {
+    var parts = (j.cmd || '# ' + j.title).split('\n\n# verify');
+    var fmtCmd = function (txt) { var src = txt.split('\n'); return src.map(function (l, i) { return (l === '' ? '' : i && /\\\s*$/.test(src[i - 1]) ? '> ' : l.charAt(0) === '#' ? '' : '$ ') + l; }); };
+    var self = this, src = parts[0].split('\n'), out = src.map(function (l, i) { return (l === '' ? '' : i && /\\\s*$/.test(src[i - 1]) ? '> ' : l.charAt(0) === '#' ? '' : '$ ') + l; });
+    out.push('');
+    var items = j.items || (j.node ? [{ node: j.node, src: (this.state.label + ':/' + j.node.name) }] : []);
+    var total = items.reduce(function (a, i) { return a + i.node.count; }, 0);
+    var shown = Math.floor(total * Math.min(1, j.p)), from = Math.max(0, shown - 220);
+    var paths = this.memberPaths(items, from, shown);
+    if (j.kind === 'scan') paths = paths.map(function (p, k) { return '-rw-r--r-- sam/sam ' + (88000000 + ((k * 7919) % 9000000)) + ' 2026-10-08 14:' + ('0' + (k % 60)).slice(-2) + ' ' + p; });
+    if (j.kind === 'verify' && parts[1]) {
+      var wrote = Math.round(j.total * 1e9 / 1048576);
+      var vl = parts[1].split('\n');
+      out.push('… write finished: ' + wrote + '+0 records out', '', '# verify' + vl[0]);
+      out = out.concat(fmtCmd(vl.slice(1).join('\n')));
+      out.push('');
+    }
+    if (from > 0) out.push('… ' + this.num(from) + ' earlier lines');
+    out = out.concat(paths);
+    var gib = function (gb) { return (gb * 1e9 / 1073741824).toFixed(1) + ' GiB'; };
+    var rate = 150 + Math.round(10 * Math.abs(Math.cos(j.p * 30)));
+    if (!done) {
+      if (j.waiting) out.push('', 'volume full - insert next tape and press continue');
+      else if (j.kind === 'write' && this.state.buffer !== 'Off') out.push('in @ ' + (rate + 3) + '.2 MiB/s, out @ ' + rate + '.0 MiB/s, ' + gib(j.total * j.p) + ' total, buffer ' + (70 + Math.round(20 * Math.abs(Math.sin(j.p * 40)))) + '% full');
+      else out.push(gib(j.total * j.p) + ' processed');
+    } else {
+      var secs = Math.round(j.total * 1000 / 160), recs = Math.round(j.total * 1e9 / 1048576);
+      if (j.kind === 'write' || j.kind === 'verify') {
+        if (this.state.buffer !== 'Off') out.push('summary: ' + gib(j.total) + ' in ' + this.eta(j.total) + ' @ 152.6 MiB/s');
+        out.push(recs + '+0 records in', recs + '+0 records out', Math.round(j.total * 1e9) + ' bytes (' + this.fmt(j.total) + ') copied, ' + secs + ' s, 160 MB/s');
+      }
+      out.push('', '[exit 0]');
+    }
+    return out;
+  }
+  wrapUp(j, changes, msg) {
+    changes.job = null;
+    this.setState(changes);
+    this.showToast(msg);
+    this.log(j.title, msg, 'done', this.jobLines(Object.assign({}, j, { p: 1 }), true), j.id);
+    this.next(Object.assign({}, this.state, changes));
+  }
+  go(loc) {
+    this.setState((s) => ({ back: s.back.concat([s.loc]), fwd: [], loc: loc, sel: [], query: '' }));
+  }
+  add(items) {
+    var write = this.state.mode === 'write';
+    if (!write && !this.state.loaded) return;
+    var key = write ? 'queue' : 'restore';
+    var list = this.state[key];
+    var fresh = items.filter(function (i) {
+      return !list.some(function (q) { return q.src === i.src || i.src.indexOf(q.src + '/') === 0; });
+    });
+    if (!fresh.length) { this.showToast('Already in the queue'); return; }
+    var kept = list.filter(function (q) { return !fresh.some(function (i) { return q.src.indexOf(i.src + '/') === 0; }); });
+    var u = {}; u[key] = kept.concat(fresh); u.sel = [];
+    this.setState(u);
+    this.showToast('Added ' + fresh.length + (fresh.length === 1 ? ' item' : ' items') + ' to the ' + (write ? 'write' : 'restore') + ' queue');
+  }
+  startJob(kind, total, extra) {
+    clearInterval(this._t);
+    this.setState({ job: Object.assign({ kind: kind, p: 0, total: total }, extra || {}), menuOpen: false });
+    this._t = setInterval(() => this.tick(), 100);
+  }
+  tick() {
+    var j = this.state.job;
+    if (!j) { clearInterval(this._t); return; }
+    if (j.waiting) return;
+    var p = Math.min(1, j.p + 1 / (j.kind === 'verify' ? 30 : j.kind === 'scan' ? 40 : 60));
+    if (j.splitAt && !j.swapped && p >= j.splitAt) { this.setState({ job: Object.assign({}, j, { p: j.splitAt, waiting: true }) }); return; }
+    if (p < 1) { this.setState({ job: Object.assign({}, j, { p: p }) }); return; }
+    clearInterval(this._t);
+    this.finish(j);
+  }
+  finish(j) {
+    var s = this.state;
+    if (j.kind === 'write' && j.verify) { this.startJob('verify', j.total, { swapped: j.swapped, part1: j.part1, items: j.items, title: j.title, id: j.id, started: j.started, cmd: j.cmd }); return; }
+    if (j.kind === 'scan') {
+      j.node.scanned = true;
+      this.wrapUp(j, { mam: this.bumpMam(s.label, { rLife: Math.round(j.node.size * 1000), rLoad: Math.round(j.node.size * 1000) }) }, 'Catalogue saved · ' + this.num(j.node.count) + ' files in ' + j.node.name);
+      return;
+    }
+    if (j.kind === 'restore') {
+      this.wrapUp(j, { mam: this.bumpMam(s.label, { rLife: Math.round(j.total * 1000), rLoad: Math.round(j.total * 1000) }) }, 'Restored ' + this.fmt(j.total) + ' to ' + j.dest);
+      return;
+    }
+    var nodes = j.items.map(function (q) { return q.node; });
+    var name = nodes.length === 1 ? nodes[0].name : nodes[0].name + ' + ' + (nodes.length - 1) + ' more';
+    var session = this.data().Dir(name, this.today(), nodes);
+    session.root = j.items[0].src.replace(/^\//, '').split('/').slice(0, -1).join('/') + '/';
+    if (j.swapped) { session.name = name + ' (part 2)'; session.size = j.total - j.part1; }
+    var tape = s.tape.concat([session]);
+    var how = s.enc ? (s.method === 'tar' ? ', encrypted (' + s.cipher.split(' ·')[0] + ')' : ', drive-encrypted') : '';
+    var mb = Math.round((j.swapped ? j.total - j.part1 : j.total) * 1000), rb = j.kind === 'verify' ? mb : 0;
+    this.wrapUp(j, { tape: tape, position: 'End of data · after file ' + tape.length, mam: this.bumpMam(s.label, { wLife: mb, wLoad: mb, rLife: rb, rLoad: rb }) },
+      j.swapped ? 'Wrote ' + this.fmt(j.total) + ' across 2 tapes · part 2 is file 1 on ' + s.label : 'Wrote ' + this.fmt(j.total) + ' as file ' + tape.length + how + (j.kind === 'verify' ? ' · verified' : j.skipped ? ' · verify skipped' : ''));
+  }
+
+  tapeInfo(used, free) {
+    var s = this.state, self = this, m = s.mam[s.label] || {}, n = function (x) { return self.num(Math.round(x)); };
+    var mib = function (gb) { return gb * 1e9 / 1048576; };
+    var bot = s.position === 'Beginning of tape';
+    var tb = function (mb) { return (mb / 1e6).toFixed(2) + ' TB'; };
+    var good = 'color: #1c6b40';
+    var mam = s.loaded ? [
+      { k: 'Barcode / volume identifier', v: s.label },
+      { k: 'Medium serial number', v: m.serial },
+      { k: 'User medium text label', v: m.text || '—' },
+      { k: 'Medium manufacture date', v: m.date.slice(0, 4) + '-' + m.date.slice(4, 6) + '-' + m.date.slice(6) },
+      { k: 'Load count', v: n(m.loads) },
+      { k: 'Initialization count', v: n(m.inits) },
+      { k: 'Total MB written in medium life', v: n(m.wLife) },
+      { k: 'Total MB read in medium life', v: n(m.rLife) },
+      { k: 'Total MB written in current/last load', v: n(m.wLoad) },
+      { k: 'Total MB read in current/last load', v: n(m.rLoad) },
+      { k: 'Remaining capacity in partition [MiB]', v: n(mib(free)) },
+      { k: 'Maximum capacity in partition [MiB]', v: n(mib(2500)) },
+      { k: 'Format density code', v: '0x5a (LTO-6)' },
+      { k: 'Medium length', v: '846 m' },
+      { k: 'TapeAlert flags', v: 'None', style: good }
+    ] : [];
+    var drive = [
+      { k: 'Vendor / product', v: 'HP Ultrium 6-SCSI' },
+      { k: 'Firmware revision', v: '35GD' },
+      { k: 'Drive serial number', v: 'HU1234ABCD' },
+      { k: 'Ready', v: s.loaded ? 'yes' : 'no', style: s.loaded ? good : '' },
+      { k: 'Data compression enabled', v: s.hwComp ? 'yes' : 'no' },
+      { k: 'Block position', v: s.loaded ? n(bot ? 0 : mib(used)) : '—' },
+      { k: 'At beginning of tape (BOP)', v: s.loaded ? (bot ? 'yes' : 'no') : '—' },
+      { k: 'Block size', v: '0 (variable)' }
+    ];
+    var tiles = [
+      { k: 'Load count', v: n(m.loads || 0), sub: 'times this cartridge was loaded' },
+      { k: 'Written, lifetime', v: tb(m.wLife || 0), sub: 'Total MB written in medium life' },
+      { k: 'Read, lifetime', v: tb(m.rLife || 0), sub: 'Total MB read in medium life' },
+      { k: 'Full-tape writes', v: ((m.wLife || 0) / 2.5e6).toFixed(1), sub: 'lifetime written ÷ 2.5 TB' }
+    ];
+    var raw = '$ sudo tapeinfo -f /dev/sg1\nProduct Type: Tape Drive\nVendor ID: \'HP      \'\nProduct ID: \'Ultrium 6-SCSI  \'\nRevision: \'35GD\'\nAttached Changer API: No\nSerialNumber: \'HU1234ABCD\'\nMinBlock: 1\nMaxBlock: 16777215\nReady: ' + (s.loaded ? 'yes' : 'no') + '\nBlockSize: 0\nDataCompEnabled: ' + (s.hwComp ? 'yes' : 'no') + '\nDataCompCapable: yes\nDataDeCompEnabled: yes';
+    if (s.loaded) {
+      raw += '\nBOP: ' + (bot ? 'yes' : 'no') + '\nBlock Position: ' + Math.round(bot ? 0 : mib(used)) + '\nPartition 0 Remaining Kbytes: ' + Math.round(free * 1e6) + '\nPartition 0 Size in Kbytes: 2500000000\nActivePartition: 0';
+      raw += '\n\n$ sudo sg_read_attr /dev/sg1\nAttribute values:\n' + mam.map(function (r) {
+        var k = r.k === 'Barcode / volume identifier' ? 'Barcode' : r.k === 'Medium length' ? 'Medium length [m]' : r.k;
+        var v = r.k === 'Format density code' ? '0x5a' : r.k === 'TapeAlert flags' ? '0' : r.k === 'Medium length' ? '846' : r.k === 'Medium manufacture date' ? m.date : String(r.v).replace(/,/g, '');
+        return '  ' + k + ': ' + v;
+      }).join('\n');
+    }
+    return { tiles: tiles, mam: mam, drive: drive, raw: raw };
+  }
+
+  buildCmd(free) {
+    var s = this.state, self = this;
+    var bytes = { '64 KiB': 65536, '256 KiB': 262144, '512 KiB': 524288, '1 MiB': 1048576 }[s.block];
+    var b = bytes / 512, sz = { '64 KiB': '64k', '256 KiB': '256k', '512 KiB': '512k', '1 MiB': '1M' }[s.block];
+    var mem = s.buffer.replace(' GiB', 'G').replace(' MiB', 'M');
+    var useBuf = s.buffer !== 'Off', spanOn = s.span && useBuf;
+    var mb = 'mbuffer -s ' + sz + ' -m ' + mem + ' -P ' + s.startPct + (s.resumePct !== '0' ? ' -p ' + s.resumePct : '') + (s.lockMem ? ' -L' : '');
+    var tarEnc = s.enc && s.method === 'tar', drv = s.enc && s.method === 'drive';
+    var kind = s.cipher.split(' ·')[0], kf = '~/keys/' + (s.keyFile || 'archive-2026.key');
+    var encW = { age: s.keyFile ? 'age -R ' + kf : 'age -p', GPG: 'gpg --symmetric --cipher-algo AES256', OpenSSL: 'openssl enc -aes-256-cbc -salt -pbkdf2 -pass env:TAPE_PASS' }[kind];
+    var encR = { age: s.keyFile ? 'age -d -i ' + kf : 'age -d', GPG: 'gpg --decrypt', OpenSSL: 'openssl enc -d -aes-256-cbc -pbkdf2 -pass env:TAPE_PASS' }[kind];
+    var q = function (p) { return /[\s'"]/.test(p) ? "'" + p.replace(/'/g, "'\\''") + "'" : p; };
+    var L = [], dev = '/dev/nst0', cont = ' \\\n  | ';
+    if (!s.loaded) return { cmd: '# Load a tape first', note: '' };
+    if (s.mode === 'write') {
+      if (!s.queue.length) return { cmd: '# Add files to the write queue to build the command', note: '' };
+      var n = s.tape.length + 1, total = s.queue.reduce(function (a, i) { return a + i.node.size; }, 0);
+      var spanning = spanOn && total > free;
+      if (drv) L.push('sudo stenc -f ' + dev + ' -e on -k ' + kf + ' -a 1');
+      L.push('sudo mt -f ' + dev + ' compression ' + (s.hwComp ? 1 : 0) + '                # hardware compression ' + (s.hwComp ? 'on' : 'off'));
+      L.push('sudo mt -f ' + dev + ' eod                      # append after file ' + s.tape.length + ', never overwrite');
+      var direct = !useBuf && !tarEnc;
+      var t = 'sudo tar cvf ' + (direct ? dev : '-') + ' -b ' + b + ' --index-file=~/.local/share/tape-writer/' + s.label + '/file-' + n + '.txt \\\n    ' + s.queue.map(function (i) { return q(i.src); }).join(' \\\n    ');
+      if (tarEnc) t += cont + encW;
+      if (spanOn) t += cont + 'sudo ' + mb + ' -f -n ' + s.maxTapes + ' -A "tape-writer --next-tape" -o ' + dev;
+      else if (useBuf) t += cont + mb + cont + 'sudo dd of=' + dev + ' bs=' + sz + ' iflag=fullblock';
+      else if (tarEnc) t += cont + 'sudo dd of=' + dev + ' bs=' + sz + ' iflag=fullblock';
+      L.push(t);
+      if (s.verify && !spanning) {
+        L.push('', '# verify: read the new file back through tar');
+        L.push('sudo mt -f ' + dev + ' asf ' + (n - 1));
+        L.push('sudo dd if=' + dev + ' bs=' + sz + ' iflag=fullblock' + (tarEnc ? cont + encR : '') + cont + 'tar tf - -b ' + b + ' > /dev/null');
+      }
+      return { cmd: L.join('\n'), note: spanning ? 'mbuffer writes straight to the drive so it can ask for the next tape' : direct ? 'no buffer: tar writes straight to the drive' : 'what Write to Tape will run' };
+    }
+    var cur = this.find(s.loc);
+    if (!s.restore.length && cur && cur.uncat && !cur.scanned) {
+      var i0 = s.tape.indexOf(cur);
+      return { cmd: 'sudo mt -f ' + dev + ' asf ' + i0 + '\nsudo dd if=' + dev + ' bs=' + sz + ' iflag=fullblock' + (tarEnc ? cont + encR : '') + cont + 'tar tvf - -b ' + b + ' > ~/.local/share/tape-writer/' + s.label + '/file-' + (i0 + 1) + '.txt', note: 'what Scan Session will run' };
+    }
+    if (!s.restore.length) return { cmd: '# Add files from the tape to the restore queue to build the command', note: '' };
+    var groups = {};
+    s.restore.forEach(function (it) {
+      var parts = it.src.slice(s.label.length + 2).split('/'), idx = -1;
+      s.tape.forEach(function (t, k) { if (t.name === parts[0]) idx = k; });
+      if (idx < 0) return;
+      (groups[idx] = groups[idx] || []).push(parts.length > 1 ? (s.tape[idx].root || '') + parts.slice(1).join('/') : null);
+    });
+    if (drv) L.push('sudo stenc -f ' + dev + ' -d on -k ' + kf);
+    Object.keys(groups).sort().forEach(function (k) {
+      var m = groups[k].indexOf(null) >= 0 ? [] : groups[k];
+      if (L.length) L.push('');
+      L.push('sudo mt -f ' + dev + ' asf ' + k + '                      # file ' + (+k + 1) + ': ' + s.tape[k].name);
+      L.push('sudo dd if=' + dev + ' bs=' + sz + ' iflag=fullblock' + (useBuf ? cont + 'mbuffer -s ' + sz + ' -m ' + mem : '') + (tarEnc ? cont + encR : '') + cont + 'tar xvf - -b ' + b + ' -C ' + q(s.dest) + (m.length ? ' \\\n    ' + m.map(function (x) { return q(x); }).join(' \\\n    ') : ''));
+    });
+    return { cmd: L.join('\n'), note: 'what Restore from Tape will run' };
+  }
+
+  renderVals() {
+    var s = this.state, self = this;
+    var CAP = 2500;
+    var write = s.mode === 'write';
+    var running = !!s.job;
+    var busy = !!s.busy || running;
+    var used = s.tape.reduce(function (a, t) { return a + t.size; }, 0);
+    var free = CAP - used;
+    var reserved = (s.job && (s.job.kind === 'write' || s.job.kind === 'verify') ? (s.job.swapped ? 0 : s.job.total) : 0) + s.pending.reduce(function (a, e) { return a + (e.kind === 'write' ? e.total : 0); }, 0);
+    var freeNow = free;
+    free = Math.max(0, free - reserved);
+
+    // browser
+    var cur = this.find(s.loc);
+    var kids = cur ? this.kids(cur) : [];
+    var q = s.query.trim().toLowerCase();
+    var shown = q ? kids.filter(function (n) { return n.name.toLowerCase().indexOf(q) >= 0; }) : kids;
+    if (!write && !s.loaded) shown = [];
+    var items = shown.map(function (n) { return { node: n, src: self.src(s.loc, n.name) }; });
+    var selItems = items.filter(function (i) { return s.sel.indexOf(i.src) >= 0; });
+    var qList = write ? s.queue : s.restore;
+    var files = items.map(function (it) {
+      var isSel = s.sel.indexOf(it.src) >= 0, dir = self.isDir(it.node);
+      var queued = qList.some(function (q) { return q.src === it.src || it.src.indexOf(q.src + '/') === 0; });
+      var inside = queued ? 0 : qList.filter(function (q) { return q.src.indexOf(it.src + '/') === 0; }).length;
+      return {
+        name: it.node.name, size: self.fmt(it.node.size), date: it.node.date, isFolder: dir, isFile: !dir,
+        queued: queued, queuedText: write ? 'Queued' : 'To restore',
+        partial: inside > 0, partialText: inside + ' inside queued',
+        style: isSel ? 'background: #fbe2d6' : queued ? 'background: #fef6f2; box-shadow: inset 3px 0 0 #e95420' : '',
+        pick: function (e) {
+          var multi = e && (e.ctrlKey || e.metaKey);
+          self.setState(function (st) {
+            var has = st.sel.indexOf(it.src) >= 0;
+            return { sel: multi ? (has ? st.sel.filter(function (k) { return k !== it.src; }) : st.sel.concat([it.src])) : [it.src] };
+          });
+        },
+        open: function () {
+          if (dir) self.go({ root: s.loc.root, path: s.loc.path.concat([it.node.name]) });
+          else self.add([it]);
+        },
+        drag: function (e) {
+          var dragging = isSel ? selItems : [it];
+          self._drag = dragging;
+          try { e.dataTransfer.setData('text/plain', dragging.map(function (d) { return d.node.name; }).join('\n')); e.dataTransfer.effectAllowed = 'copy'; } catch (x) {}
+          if (!isSel) self.setState({ sel: [it.src] });
+        }
+      };
+    });
+    var selSize = selItems.reduce(function (a, i) { return a + i.node.size; }, 0);
+    var rootLabel = { home: 'Home', nas: 'nas-archive', raid: 'media-raid', other: 'Other Locations', tape: 'Tape ' + s.label }[s.loc.root];
+    var parts = [rootLabel].concat(s.loc.path);
+    var crumbs = parts.map(function (p, i) {
+      return { name: p, sep: i > 0, style: i === parts.length - 1 ? 'font-weight: 700' : '', go: function () { if (i < parts.length - 1) self.go({ root: s.loc.root, path: s.loc.path.slice(0, i) }); } };
+    });
+    var placeDefs = [
+      ['Home', 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6', 'home', []],
+      ['Documents', 'M6 3h9l4 4v14H6zM9 12h7M9 16h7', 'home', ['Documents']],
+      ['Videos', 'M3 5h18v14H3zM3 12h18M8 5v14M16 5v14', 'home', ['Videos'], true],
+      ['nas-archive', 'M3 6h18v12H3zM7 14h4', 'nas', ['2026']],
+      ['media-raid', 'M3 6h18v12H3zM7 14h4', 'raid', [], true],
+      ['Other Locations', 'M12 5v14M5 12h14', 'other', []]
+    ];
+    var best = -1, bestLen = -1;
+    placeDefs.forEach(function (p, i) {
+      if (p[2] !== s.loc.root) return;
+      var pre = p[3].every(function (x, k) { return s.loc.path[k] === x; });
+      if (pre && p[3].length > bestLen) { best = i; bestLen = p[3].length; }
+      if (!pre && p[2] === 'nas' && best < 0) { best = i; }
+    });
+    var places = placeDefs.map(function (p, i) {
+      return { name: p[0], icon: p[1], sep: !!p[4], style: i === best ? 'background: #dedede; font-weight: 500' : '',
+        go: function (e) { if (e) e.preventDefault(); self.setState({ back: s.back.concat([s.loc]), fwd: [], loc: { root: p[2], path: p[3].slice() }, sel: [], query: '' }); } };
+    });
+
+    // queue
+    var list = write ? s.queue : s.restore;
+    var total = list.reduce(function (a, i) { return a + i.node.size; }, 0);
+    var nFolders = list.filter(function (i) { return self.isDir(i.node); }).length;
+    var nFiles = list.length - nFolders;
+    var inside = list.reduce(function (a, i) { return a + (self.isDir(i.node) ? i.node.count : 0); }, 0);
+    var countText = list.length ? [nFolders ? nFolders + (nFolders === 1 ? ' folder' : ' folders') : '', nFiles ? nFiles + (nFiles === 1 ? ' file' : ' files') : ''].filter(Boolean).join(', ') + (inside ? ' · ' + this.num(inside) + ' files inside' : '') : 'Nothing queued yet';
+    var queue = list.map(function (i) {
+      var dir = self.isDir(i.node);
+      return { name: i.node.name, src: i.src, size: self.fmt(i.node.size), count: dir ? self.num(i.node.count) + ' files' : '1 file', isFolder: dir, isFile: !dir,
+        remove: function () { var u = {}; u[write ? 'queue' : 'restore'] = list.filter(function (x) { return x !== i; }); self.setState(u); } };
+    });
+    var tapesNeeded = total <= free ? 1 : 1 + Math.ceil((total - free) / CAP);
+    var bufOff = s.buffer === 'Off', spanOn = s.span && !bufOff;
+    var fits = spanOn ? tapesNeeded <= +s.maxTapes : total <= free;
+    var spans = spanOn && total > free && fits;
+    var cmd = this.buildCmd(free);
+    var info = this.tapeInfo(used, free);
+    var bc = (function () {
+      var full = s.bcSerial + s.bcMedia, used2 = self.usedBarcodes().filter(function (b) { return b !== s.label; });
+      var err = s.bcSerial.length !== 6 ? 'The volume serial needs exactly 6 letters or digits (' + s.bcSerial.length + ' so far).' : used2.indexOf(full) >= 0 ? full + ' is already used by another tape in your catalogue.' : '';
+      var ok = full === s.label ? 'Unchanged. Save rewrites the description only.' : 'Looks good: ' + full + ' is not used by any other tape.';
+      var shown = (s.bcSerial + '------').slice(0, 6) + s.bcMedia;
+      var code = self.code39(err && s.bcSerial.length !== 6 ? shown.replace(/-/g, '0') : full);
+      var chars = shown.split('').map(function (ch, i) { return { ch: ch === '-' ? '·' : ch, style: i >= 6 ? 'background: #3d3d3d; color: #fff' : 'background: #f2f2f2; color: #111' }; });
+      var cmd = s.bcMam ? '# write the Barcode (0x0806) and user label (0x0803) attributes\nsudo sg_write_attr /dev/sg1 BarCode=' + full + (s.bcText ? ' "UserLabel=' + s.bcText.replace(/"/g, '') + '"' : '') + '\n\n# read it back\nsudo sg_read_attr -f 0x806 /dev/sg1' : '# catalogue only: nothing is written to the cartridge\n# ~/.local/share/tape-writer/' + full + '/';
+      return { full: full, err: err, ok: ok, chars: chars, bars: code.bars, width: code.width, next: self.nextFree((s.bcSerial.slice(0, 3) || s.label.slice(0, 3)).padEnd(3, 'A')), cmd: cmd };
+    })();
+    var needScan = !write && s.loaded && cur && cur.uncat && !cur.scanned;
+
+    // encryption
+    var encOff = !s.enc;
+    var isTar = s.method === 'tar';
+    var noKey = s.enc && !s.keyFile && !s.key;
+
+    // action
+    var reason = '';
+    if (!s.loaded) reason = write ? 'Insert a tape to write' : 'Insert a tape to restore from';
+    else if (!list.length) reason = write ? 'Add files to the write queue' : 'Add files from the tape to restore';
+    else if (noKey) reason = 'Enter a passphrase or choose a key file';
+    else if (write && !fits) reason = spanOn ? 'Needs ' + tapesNeeded + ' tapes; raise the limit or remove files' : "Doesn't fit: remove " + this.fmt(total - free) + ' or turn on Span across tapes';
+    var job = s.job;
+    var bufPct = 70 + Math.round(20 * Math.abs(Math.sin((job ? job.p : 0) * 40)));
+    var runView = job ? {
+      title: job.title, phase: '',
+      right: Math.round(job.p * 100) + '%', barClass: '', barStyle: 'width: ' + Math.round(job.p * 100) + '%', canCancel: true, console: function () { self.setState({ conFor: job.id, conFollow: true }); },
+      detail: this.fmt(job.total * job.p) + ' of ' + this.fmt(job.total) + (job.waiting ? '' : ' · ' + (job.kind === 'scan' || job.kind === 'verify' || job.kind === 'restore' ? 'reading' : 'writing') + ' at ' + (150 + Math.round(10 * Math.abs(Math.cos(job.p * 30)))) + ' MB/s' + (s.buffer !== 'Off' && job.kind === 'write' ? ' · buffer ' + bufPct + '% full' : '') + ' · about ' + this.eta(job.total * (1 - job.p)) + ' left') + ' · started ' + job.started
+    } : s.busy ? { title: s.busyTitle, phase: s.busy, right: '', barClass: 'ind', barStyle: '', canCancel: false, detail: 'Drive command on /dev/nst0', console: function () { self.setState({ conFor: s.busyId, conFollow: true }); } } : null;
+    var con = null;
+    if (s.conFor) {
+      if (job && job.id === s.conFor) { var jl = this.jobLines(job, false); con = { title: job.title, sub: 'started ' + job.started + ' · ' + (job.waiting ? 'waiting for next tape' : Math.round(job.p * 100) + '%'), foot: 'Live output', live: true, lines: jl, count: jl.length }; }
+      else if (s.busy && s.busyId === s.conFor) { var ol = this.opLines(s.busyTitle, false); con = { title: s.busyTitle, sub: 'running', foot: 'Live output', live: true, lines: ol, count: ol.length }; }
+      else {
+        var h = s.history.filter(function (x) { return x.jobId === s.conFor || -x.id === s.conFor; })[0];
+        if (h) con = { title: h.title, sub: h.status + ' at ' + h.at, foot: 'Finished at ' + h.at + ' · ' + h.result, live: false, lines: h.lines.length ? h.lines : ['# no output recorded'], count: h.lines.length };
+        else { var pe = s.pending.filter(function (x) { return x.id === s.conFor; })[0]; if (pe) con = { title: pe.title, sub: 'queued', foot: 'Not started yet', live: false, lines: ['# queued, will run:', '$ ' + (pe.cmd || self.opCmd(pe.title))], count: 2 }; }
+      }
+    }
+    var jobLabel = job ? (job.waiting ? 'Waiting for next tape' : { write: 'Writing to tape…', verify: 'Verifying…', restore: 'Restoring…', scan: 'Scanning session…' }[job.kind]) : '';
+    if (runView && job) runView.phase = jobLabel;
+
+    var segOn = 'background: #dedede; font-weight: 700';
+    return {
+      closed: s.closed, open: !s.closed, showBody: !s.min,
+      outerStyle: s.max ? 'padding: 0' : 'padding: 28px',
+      winStyle: s.max ? 'max-width: none; min-height: 1460px; border-radius: 0' : 'max-width: 1384px; border-radius: 12px; border: 1px solid #bdbdbd; box-shadow: 0 12px 36px rgba(0,0,0,0.45)',
+      toggleMin: function () { self.setState({ min: !s.min, menuOpen: false }); },
+      toggleMax: function () { self.setState({ max: !s.max, menuOpen: false }); },
+      close: function () { self.setState({ closed: true, menuOpen: false }); },
+      reopen: function () { self.setState({ closed: false, min: false }); },
+      menuOpen: s.menuOpen, menuBtnStyle: s.menuOpen ? 'background: #dedede' : '',
+      toggleMenu: function () { self.setState({ menuOpen: !s.menuOpen }); },
+      menuItems: [
+        { label: 'New Barcode…', act: function () { self.setState({ menuOpen: false }); if (!self.state.loaded) { self.showToast('Load a tape first'); return; } self.openBc(true); } },
+        { label: 'Drive Information', act: function () { self.setState({ menuOpen: false }); self.showToast('HP Ultrium 6-SCSI · firmware 35GD · /dev/nst0'); } },
+        { label: 'Preferences', act: function () { self.setState({ menuOpen: false }); self.showToast('Preferences open in their own window (not drawn yet)'); } },
+        { label: 'Keyboard Shortcuts', act: function () { self.setState({ menuOpen: false }); self.showToast('Ctrl+click selects several files · double-click opens or adds'); } },
+        { label: 'About Tape Writer', act: function () { self.setState({ menuOpen: false }); self.showToast('Tape Writer · design prototype'); } }
+      ],
+
+      loaded: s.loaded, unloaded: !s.loaded,
+      statusText: s.busy ? s.busy : job ? jobLabel : s.loaded ? 'Tape loaded · Ready' : 'No tape',
+      statusStyle: busy ? 'background: #fdf3dc; color: #7a5200' : s.loaded ? 'background: #e1f3e8; color: #1c6b40' : 'background: #ececec; color: #5e5c64',
+      info: s.loaded ? { cart: 'LTO-6 · 2.5 TB native', label: s.label, pos: s.position, wp: 'Off', comp: !s.hwComp ? 'Off' : isTar && s.enc ? 'On (no effect on encrypted data)' : 'On' } : { cart: '—', label: '—', pos: '—', wp: '—', comp: '—' },
+      dis: { load: s.loaded, tape: !s.loaded, refresh: false, erase: !s.loaded || !s.tape.length },
+      doLoad: function () { self.run('Loading…', 1600, function () { var lb = self.state.label, m = self.bumpMam(lb, { loads: 1 }); m[lb].wLoad = 0; m[lb].rLoad = 0; return { state: { loaded: true, position: 'Beginning of tape', mam: m }, toast: 'Tape ' + self.state.label + ' loaded' }; }, 'Load tape'); },
+      doRewind: function () { self.run('Rewinding…', 1400, function () { return { state: { position: 'Beginning of tape' }, toast: 'Rewound to the beginning of the tape' }; }, 'Rewind', true); },
+      doEject: function () {
+        self.run('Rewinding and ejecting…', 2000, function () {
+          var u = { loaded: false, restore: [], sel: [] };
+          if (self.state.mode === 'read') { u.loc = { root: 'tape', path: [] }; u.back = []; u.fwd = []; }
+          return { state: u, toast: 'Tape ejected' };
+        }, 'Eject', true);
+      },
+      doSeek: function () { self.run('Seeking to end of data…', 1400, function () { var n = self.state.tape.length; return { state: { position: n ? 'End of data · after file ' + n : 'Beginning of tape' }, toast: 'At end of data' }; }, 'Seek to end', true); },
+      doRefresh: function () { self.run('Reading drive status…', 700, function () { return { toast: self.state.loaded ? 'Drive ready · tape ' + self.state.label : 'Drive ready · no tape' }; }, 'Refresh drive status'); },
+      eraseLabel: s.eraseArmed ? 'Click Again to Erase' : 'Erase Tape…',
+      eraseStyle: s.eraseArmed ? 'background: #c01c28; color: #fff; border-color: #c01c28' : '',
+      doErase: function () {
+        clearTimeout(self._e);
+        if (!self.state.eraseArmed) { self.setState({ eraseArmed: true }); self._e = setTimeout(function () { self.setState({ eraseArmed: false }); }, 4000); return; }
+        self.setState({ eraseArmed: false });
+        self.run('Erasing tape…', 2500, function () {
+          var u = { tape: [], position: 'Beginning of tape', restore: [] };
+          if (self.state.mode === 'read') { u.loc = { root: 'tape', path: [] }; u.back = []; u.fwd = []; }
+          return { state: u, toast: 'Tape erased' };
+        }, 'Erase tape', true);
+      },
+
+      usedText: s.loaded ? this.fmt(used) + ' of 2.50 TB used' : '',
+      usedPct: (s.loaded ? Math.min(100, used / CAP * 100) : 0) + '%',
+      usedShort: this.fmt(used),
+      sessions: s.loaded ? s.tape.map(function (t, i) {
+        return { num: i + 1, name: t.name, uncat: !!(t.uncat && !t.scanned), size: self.fmt(t.size), date: t.date,
+          open: function () { self.setState({ mode: 'read', loc: { root: 'tape', path: [t.name] }, back: [{ root: 'tape', path: [] }], fwd: [], sel: [], query: '' }); } };
+      }) : [],
+      showNext: s.loaded, nextNum: s.tape.length + 1,
+
+      isRead: !write, isWrite: write, jobRunning: running,
+      readStyle: write ? '' : segOn, writeStyle: write ? segOn : '',
+      setRead: function () { if (write) self.setState({ mode: 'read', loc: { root: 'tape', path: [] }, back: [], fwd: [], sel: [], query: '' }); },
+      setWrite: function () { if (!write) self.setState({ mode: 'write', loc: { root: 'nas', path: ['2026'] }, back: [], fwd: [], sel: [], query: '' }); },
+
+      goBack: function () { if (!s.back.length) return; self.setState({ loc: s.back[s.back.length - 1], back: s.back.slice(0, -1), fwd: s.fwd.concat([s.loc]), sel: [], query: '' }); },
+      goFwd: function () { if (!s.fwd.length) return; self.setState({ loc: s.fwd[s.fwd.length - 1], fwd: s.fwd.slice(0, -1), back: s.back.concat([s.loc]), sel: [], query: '' }); },
+      noBack: !s.back.length, noFwd: !s.fwd.length,
+      showCrumbs: !s.searchOpen, searchOpen: s.searchOpen, query: s.query,
+      rootIcon: s.loc.root === 'tape' ? 'M3 6h18v12H3zM9 12a2 2 0 1 0 0 .1M15 12a2 2 0 1 0 0 .1' : s.loc.root === 'home' ? 'M3 11l9-7 9 7v9H3z' : 'M3 6h18v12H3zM7 14h4',
+      crumbs: crumbs,
+      searchBtnStyle: s.searchOpen ? 'background: #dedede' : '',
+      toggleSearch: function () { self.setState({ searchOpen: !s.searchOpen, query: '' }); },
+      onQuery: function (e) { self.setState({ query: e.target.value }); },
+      places: places,
+      files: files,
+      moreText: cur && cur.bulk && !q && cur.more > 0 && shown.length ? '+ ' + this.num(cur.more) + ' more files' : '',
+      showEmpty: !files.length,
+      needScan: needScan, busyAny: busy,
+      scanLabel: cur ? 'Scan Session · about ' + this.eta(cur.size) : '',
+      doScan: function () { if (!cur) return; var i0 = s.tape.indexOf(cur); self.enqueue({ type: 'job', kind: 'scan', total: cur.size, title: 'Scan ' + cur.name, needsTape: true, cmd: 'sudo mt -f /dev/nst0 asf ' + i0 + '\nsudo dd if=/dev/nst0 bs=1M iflag=fullblock | tar tvf - -b 2048 \\\n    > ~/.local/share/tape-writer/' + s.label + '/file-' + (i0 + 1) + '.txt', extra: { node: cur } }); },
+      catNote: needScan ? 'This session was written outside Tape Writer, so there is no catalogue yet.' : 'Folders are listed from the catalogue saved when each session was written. Browsing reads nothing from the tape.',
+      emptyText: needScan ? 'No catalogue for this session yet. Scanning reads the whole session once with tar tvf and saves the list, so it opens instantly after that.' : !write && !s.loaded ? 'Insert a tape to browse its contents' : q ? 'Nothing here matches “' + s.query + '”' : (!write ? 'This tape is blank' : 'This folder is empty'),
+      selText: selItems.length ? selItems.length + (selItems.length === 1 ? ' item' : ' items') + ' selected (' + this.fmt(selSize) + ')' : files.length + ' items',
+      noSel: !selItems.length || (!write && !s.loaded),
+      addLabel: write ? 'Add to Queue' : 'Add to Restore',
+      addSel: function () { self.add(selItems); },
+      dragEnd: function () { self._drag = null; if (self.state.dragOver) self.setState({ dragOver: false }); },
+
+      queueTitle: write ? 'Write Queue' : 'Restore Queue',
+      queue: queue,
+      queueEmptyOrBusy: !list.length,
+      clearQueue: function () { var u = {}; u[write ? 'queue' : 'restore'] = []; self.setState(u); },
+      dragOver: function (e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) {} if (!self.state.dragOver) self.setState({ dragOver: true }); },
+      dragLeave: function (e) { if (e.currentTarget.contains(e.relatedTarget)) return; self.setState({ dragOver: false }); },
+      drop: function (e) { e.preventDefault(); var d = self._drag; self._drag = null; self.setState({ dragOver: false }); if (d) self.add(d); },
+      dropStyle: s.dragOver ? 'border: 2px solid #e95420; background: #fde3d7' : 'border: 2px dashed #f0a07f; background: #fef6f2',
+      dropText: s.dragOver ? 'Release to add' : write ? 'Drop files and folders here' : 'Drop sessions or files from the tape here',
+      totalText: this.fmt(total), countText: countText,
+      fitText: !list.length ? 'Empty' : spans ? 'Spans ' + tapesNeeded + ' tapes' : fits ? 'Fits · ' + this.fmt(free - total) + ' spare' : "Doesn't fit · " + this.fmt(total - free) + ' over',
+      fitStyle: !list.length ? 'background: #ececec; color: #5e5c64' : spans ? 'background: #fdf3dc; color: #7a5200' : fits ? 'background: #e1f3e8; color: #1c6b40' : 'background: #fbe6e6; color: #9b2323',
+      addPct: (s.loaded ? Math.min(total, Math.max(0, free)) / CAP * 100 : 0) + '%',
+      addColor: fits ? '#e95420' : '#c01c28',
+      startPct: s.startPct, onStart: function (e) { self.setState({ startPct: e.target.value }); },
+      resumePct: s.resumePct, onResume: function (e) { self.setState({ resumePct: e.target.value }); },
+      lockMem: s.lockMem, toggleLock: function () { self.setState({ lockMem: !s.lockMem }); },
+      bufOff: bufOff, bufOn: !bufOff, spanTitle: bufOff ? 'Spanning needs the buffer: mbuffer asks for the next tape' : '',
+      span: spanOn, noSpan: !spanOn, toggleSpan: function () { self.setState({ span: !s.span }); },
+      maxTapes: s.maxTapes, onMaxTapes: function (e) { self.setState({ maxTapes: e.target.value }); },
+      cmd: cmd.cmd, cmdNote: cmd.note, showCmd: s.showCmd,
+      cmdToggleLabel: s.showCmd ? 'Hide' : 'Show',
+      toggleCmd: function () { self.setState({ showCmd: !s.showCmd }); },
+      copyCmd: function () { try { navigator.clipboard.writeText(cmd.cmd); self.showToast('Command copied'); } catch (x) { self.showToast('Copy is blocked here; select the text instead'); } },
+      infoOpen: s.infoOpen, infoRaw: s.infoRaw, infoTitle: s.loaded ? s.label : 'no tape',
+      openInfo: function () { self.run('Reading cartridge memory…', 900, function () { return { state: { infoOpen: true } }; }, 'Read tape info'); },
+      closeInfo: function () { self.setState({ infoOpen: false }); },
+      refreshInfo: function () { self.run('Reading cartridge memory…', 700, function () { return { toast: 'Tape information refreshed' }; }, 'Read tape info'); },
+      toggleRaw: function () { self.setState({ infoRaw: !s.infoRaw }); },
+      rawLabel: s.infoRaw ? 'Hide Raw Output' : 'Show Raw Output',
+      infoTiles: info.tiles, mamRows: info.mam, driveRows: info.drive, rawInfo: info.raw,
+      copyInfo: function () { try { navigator.clipboard.writeText(info.raw); self.showToast('Report copied'); } catch (x) { self.showToast('Copy is blocked here; use Show Raw Output'); } },
+      label: s.label, jobWaiting: !!(job && job.waiting), jobActive: !(job && job.waiting),
+      nextTape: function () {
+        var j = self.state.job; if (!j) return;
+        var part1 = j.splitAt * j.total;
+        var m = self.bumpMam(self.state.label, { wLife: Math.round(part1 * 1000), wLoad: Math.round(part1 * 1000) });
+        self.state.mam = m;
+        m = self.bumpMam('ARC043L6', {});
+        self.setState({ mam: m, label: 'ARC043L6', tape: [], position: 'Beginning of tape', restore: [], job: Object.assign({}, j, { waiting: false, swapped: true, part1: part1 }) });
+        self.showToast('Tape ARC043L6 loaded · continuing the write');
+      },
+      freeAfter: this.fmt(Math.max(0, free - total)),
+      dest: s.dest, onDest: function (e) { self.setState({ dest: e.target.value }); },
+
+      bufferLabel: write ? 'Write buffer' : 'Read buffer',
+      buffer: s.buffer, onBuffer: function (e) { self.setState({ buffer: e.target.value }); },
+      block: s.block, onBlock: function (e) { self.setState({ block: e.target.value }); },
+      verify: s.verify, toggleVerify: function () { self.setState({ verify: !s.verify }); },
+      verifyLabel: write ? 'Verify after write' : 'Verify checksums',
+      enc: s.enc, encOff: encOff, encText: s.enc ? 'On' : 'Off',
+      openBarcode: function () { self.openBc(false); },
+      bcOpen: s.bcOpen, bcSerial: s.bcSerial, bcMedia: s.bcMedia, bcText: s.bcText, bcMam: s.bcMam,
+      bcTitle: s.bcNew ? 'New Barcode' : 'Edit Barcode · ' + s.label,
+      closeBarcode: function () { self.setState({ bcOpen: false }); },
+      onBcSerial: function (e) { self.setState({ bcSerial: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) }); },
+      onBcMedia: function (e) { self.setState({ bcMedia: e.target.value }); },
+      onBcText: function (e) { self.setState({ bcText: e.target.value }); },
+      toggleBcMam: function () { self.setState({ bcMam: !s.bcMam }); },
+      bcNextText: bc.next + s.bcMedia,
+      bcNext: function () { self.setState({ bcSerial: bc.next }); },
+      bcChars: bc.chars, bcBars: bc.bars, bcViewBox: '0 0 ' + bc.width + ' 64', bcAria: 'Barcode ' + bc.full,
+      bcInvalid: !!bc.err, bcMsg: bc.err || bc.ok, bcMsgStyle: bc.err ? 'color: #9b2323' : 'color: #1c6b40',
+      bcInputStyle: bc.err && s.bcSerial.length ? 'border: 2px solid #c01c28' : 'border: 2px solid #e95420',
+      bcSaveStyle: bc.err ? '' : 'background: #b5400f; color: #fff; border-color: #b5400f',
+      bcUsed: this.usedBarcodes().join(', '),
+      bcCmd: bc.cmd,
+      printBarcode: function () { self.showToast('Label ' + bc.full + ' sent to the printer (Code 39, LTO label size)'); },
+      saveBarcode: function () {
+        if (bc.err) return;
+        var full = bc.full, text = s.bcText, writeMam = s.bcMam, old = self.state.label;
+        self.setState({ bcOpen: false });
+        self.run('Writing barcode…', 1200, function () {
+          var m = Object.assign({}, self.state.mam), cur = Object.assign({}, m[old] || {});
+          cur.text = text;
+          if (full !== old) delete m[old];
+          m[full] = cur;
+          return { state: { label: full, mam: m }, toast: writeMam ? 'Barcode ' + full + ' written to the cartridge memory' : 'Barcode set to ' + full + ' in the catalogue only' };
+        }, 'Write barcode ' + full, true);
+      },
+      hwComp: s.hwComp,
+      compSwitchStyle: s.hwComp ? 'background: #e95420' : 'background: #c4c4c4',
+      compKnobStyle: s.hwComp ? 'right: 2px' : 'left: 2px',
+      toggleComp: function () { self.setComp(!self.state.hwComp, ''); },
+      toggleEnc: function () { self.setState({ enc: !s.enc }); if (!s.enc && s.method === 'tar') self.setComp(false, 'auto'); },
+      switchStyle: s.enc ? 'background: #e95420' : 'background: #c4c4c4',
+      knobStyle: s.enc ? 'right: 3px' : 'left: 3px',
+      isTar: isTar, isDrive: !isTar,
+      tarStyle: isTar ? segOn : '', driveStyle: isTar ? '' : segOn,
+      setTar: function () { self.setState({ method: 'tar' }); if (s.enc) self.setComp(false, 'auto'); },
+      setDrive: function () { self.setState({ method: 'drive' }); },
+      cipher: s.cipher, onCipher: function (e) { self.setState({ cipher: e.target.value }); },
+      keyType: s.showKey ? 'text' : 'password',
+      keyValue: s.keyFile ? '' : s.key,
+      keyPlaceholder: s.keyFile ? 'Using key file ' + s.keyFile : 'Enter a passphrase',
+      keyDisabled: encOff || !!s.keyFile,
+      keyStyle: !encOff && !s.keyFile ? 'border: 2px solid #e95420' : 'border: 1px solid #cdcdcd',
+      onKey: function (e) { self.setState({ key: e.target.value }); },
+      showLabel: s.showKey ? 'Hide' : 'Show',
+      toggleShow: function () { self.setState({ showKey: !s.showKey }); },
+      keyFileLabel: s.keyFile ? 'Clear Key File' : 'Key File…',
+      toggleKeyFile: function () { self.setState({ keyFile: s.keyFile ? '' : 'archive-2026.key' }); if (!s.keyFile) self.showToast('Using key file ~/keys/archive-2026.key'); },
+      encNote: !s.enc ? 'Data is written unencrypted. Anyone with an LTO drive can read this tape.' : isTar ? 'The tar stream is encrypted on this computer before it reaches the drive, so it reads back on any LTO drive. Drive compression has no effect on encrypted data.' : 'The drive encrypts as it writes. Reading back needs an LTO-4 or newer drive and the same key.',
+
+      actionLabel: (busy ? 'Queue ' : '') + (write ? 'Write to Tape' : 'Restore from Tape'),
+      actionDisabled: !!reason,
+      actionStyle: (write ? 'background: #c01c28' : 'background: #b5400f') + (reason ? '; opacity: 0.45; cursor: not-allowed' : '; cursor: pointer'),
+      actionCaption: reason || (busy ? 'Starts after the jobs above · ' : '') + this.fmt(total) + ' · about ' + this.eta(total) + ' at 160 MB/s',
+      onAction: function () {
+        if (reason) return;
+        var items = list.slice();
+        var nm = items.length === 1 ? items[0].node.name : items[0].node.name + ' + ' + (items.length - 1) + ' more';
+        var u = {}; u[write ? 'queue' : 'restore'] = []; self.setState(u);
+        self.enqueue(write
+          ? { type: 'job', kind: 'write', total: total, title: 'Write ' + nm, needsTape: true, span: spanOn, cmd: cmd.cmd, extra: { items: items, verify: s.verify } }
+          : { type: 'job', kind: 'restore', total: total, title: 'Restore ' + nm, needsTape: true, cmd: cmd.cmd, extra: { items: items, dest: s.dest } });
+      },
+      cancelJob: function () {
+        var j = self.state.job;
+        if (!j) return;
+        clearInterval(self._t);
+        if (j.kind === 'verify') { self.finish(Object.assign({}, j, { kind: 'write', verify: false, skipped: true })); return; }
+        var ch = { job: null };
+        if (j.kind === 'write') ch.queue = j.items.concat(self.state.queue);
+        if (j.kind === 'restore') ch.restore = j.items.concat(self.state.restore);
+        self.setState(ch);
+        var msg = j.kind === 'scan' ? 'Scan cancelled' : 'Cancelled · files are back in the ' + (j.kind === 'write' ? 'write' : 'restore') + ' queue';
+        self.showToast(msg);
+        self.log(j.title, msg, 'cancelled', self.jobLines(j, false).concat(['^C', 'tar: Error is not recoverable: exiting now', '', '[exit 130 · cancelled]']), j.id);
+        self.next(Object.assign({}, self.state, ch));
+      },
+
+      jobsOpen: s.jobsOpen,
+      toggleJobs: function () { self.setState({ jobsOpen: !s.jobsOpen }); },
+      jobsToggleText: s.jobsOpen ? 'Hide jobs' : 'All jobs',
+      chevronStyle: s.jobsOpen ? 'transform: rotate(180deg)' : '',
+      queuedText: s.pending.length ? s.pending.length + ' queued' : '',
+      bar: runView ? Object.assign({ iconStyle: 'background: #fde3d7; color: #b5400f', icon: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5', showBar: true }, runView) : {
+        iconStyle: 'background: #ececec; color: #5e5c64', icon: 'M5 12l5 5 9-10', showBar: false, title: 'No jobs running', phase: '', right: '', barClass: '', barStyle: '',
+        detail: s.history.length ? 'Last: ' + s.history[0].title + ' · ' + s.history[0].result + ' · ' + s.history[0].at : 'Writes, restores and drive commands run in the background and show up here.'
+      },
+      runRows: runView ? [runView] : [], noRun: !runView,
+      pendRows: s.pending.map(function (e, i) {
+        return { num: i + 1, title: e.title, first: i === 0,
+          detail: e.type === 'op' ? 'Drive command' : self.fmt(e.total) + ' · about ' + self.eta(e.total) + (e.kind === 'write' && e.extra.verify ? ' + verify' : ''),
+          remove: function () { self.setState({ pending: self.state.pending.filter(function (x) { return x !== e; }) }); if (e.extra && e.extra.items) { var u = {}, k = e.kind === 'write' ? 'queue' : 'restore'; u[k] = e.extra.items.concat(self.state[k]); self.setState(u); } self.showToast('Removed ' + e.title + ' from the job queue'); },
+          up: function () { var p = self.state.pending.slice(), k = p.indexOf(e); if (k > 0) { p.splice(k, 1); p.splice(k - 1, 0, e); self.setState({ pending: p }); } } };
+      }),
+      noPend: !s.pending.length,
+      histRows: s.history.map(function (h) {
+        var ok = h.status === 'done';
+        return { title: h.title, result: h.result, at: h.at, console: function () { self.setState({ conFor: h.jobId || -h.id }); }, icon: ok ? 'M5 12l5 5 9-10' : 'M7 7l10 10M17 7L7 17', iconStyle: ok ? 'background: #e1f3e8; color: #1c6b40' : h.status === 'cancelled' ? 'background: #ececec; color: #5e5c64' : 'background: #fbe6e6; color: #9b2323' };
+      }),
+      noHist: !s.history.length,
+      clearHistory: function () { self.setState({ history: [] }); },
+      barConsole: runView ? runView.console : null,
+      conOpen: !!con, conTitle: con ? con.title : '', conSub: con ? con.sub : '', conFoot: con ? con.foot : '', conDot: con && con.live ? 'background: #4fd27c' : 'background: #8a7a85',
+      conText: con ? con.lines.join('\n') : '', conLines: con ? this.num(con.count) + ' lines' : '',
+      conFollow: s.conFollow, toggleFollow: function () { self.setState({ conFollow: !s.conFollow }); },
+      closeConsole: function () { self.setState({ conFor: 0 }); },
+      copyConsole: function () { try { navigator.clipboard.writeText(con ? con.lines.join('\n') : ''); self.showToast('Console output copied'); } catch (x) { self.showToast('Copy is blocked here; select the text instead'); } },
+      conRef: this._conRefFn || (this._conRefFn = function (el) { self._conEl = el; }),
+
+      toast: s.toast
+    };
+  }
+}
+
+</script>
+<script>
+mountDC(Component, document.getElementById('dc-template'), document.getElementById('app'));
+</script>
+</body>
+</html>
