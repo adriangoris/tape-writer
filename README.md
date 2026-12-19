@@ -7,6 +7,64 @@ Target: **Ubuntu 24.04** (GTK 4.14, libadwaita 1.5). The `gnome_46` feature pins
 every binding to those versions, so newer widgets (e.g. `AdwToggleGroup`,
 `AdwSpinner`) fail to compile instead of failing on the user's machine.
 
+## Pages
+
+The sidebar holds one page per task, with the tape in the drive shown at
+the top. A jobs bar under the header shows what is running, what is
+queued and the last result on every page, and opens the console.
+
+### Read & Write: writing
+
+![Read & Write page in Write mode](docs/screenshots/read-write.png)
+
+The main page. **Drive** shows the cartridge (type, barcode, medium
+serial, position, write protect, hardware compression) with Load, Rewind,
+Eject, Seek to End, Refresh, Tape Info and Erase. **On This Tape** lists
+every session written to the tape from its catalogue, how full the tape is,
+and where the next write will land. In **Write** mode, browse local folders
+and drives, add files and folders to the **Write Queue**, and see straight
+away whether they fit in the space left on the tape.
+
+### Read & Write: restoring
+
+![Read & Write page in Read mode](docs/screenshots/read-write-restore.png)
+
+In **Read** mode, open a session and browse its folders from the
+catalogue (nothing is read from the tape while you browse), add files or
+folders to the **Restore Queue**, and choose where to restore them. Each
+session's files are listed when it is written, or afterwards with *Scan*
+for tapes written elsewhere.
+
+### History
+
+![History page](docs/screenshots/history.png)
+
+Every finished job: writes, restores, scans, erases, barcode changes,
+drive commands and health checks. Each row has when it ran, the tape, the
+size, how long it took and a one-line result (for failures, the error).
+Filter by Writes, Restores & Scans, Drive or Problems, search, and open
+any job's full console output.
+
+### Drive Health
+
+![Drive Health page](docs/screenshots/drive-health.png)
+
+The drive's model, firmware and serial, a verdict from its TapeAlert
+flags (healthy, cleaning needed, warning or problem) with what to do
+about each flag, cleaning status, lifetime statistics (power-on and
+tape-motion hours, loads, metres of tape, power cycles, temperature) and
+read/write error counters.
+
+### Not built yet
+
+| Library | Find Files | Preferences |
+|---|---|---|
+| ![Library placeholder](docs/screenshots/library.png) | ![Find Files placeholder](docs/screenshots/find-files.png) | ![Preferences placeholder](docs/screenshots/preferences.png) |
+| Every tape in the catalogue, keyed by medium serial number. | Search the catalogue across all tapes without loading any of them. | Defaults for buffer, block size, compression and encryption. |
+
+The screenshots use demo data and a stand-in drive. Regenerate them with
+`tools/screenshots.sh`.
+
 ## Build and run
 
 ```sh
@@ -28,6 +86,7 @@ group, then log out and in).
 | `TAPE_WRITER_DEVICE` | `/dev/nst0` | Tape device |
 | `TAPE_WRITER_RUNNER` | systemd | `direct` runs jobs as child processes instead of `systemd-run --user` |
 | `TAPE_WRITER_SG` | from sysfs | SCSI generic device for `sg_*` tools |
+| `TAPE_WRITER_SCREENSHOTS` | unset | Save each page to `<dir>/<page>.png`, then quit |
 
 Without a drive: set `TAPE_WRITER_DEVICE` to an ordinary file (it stands in
 for the tape), put fake `mt`, `sg_read_attr` and `tapeinfo` scripts first on
@@ -129,6 +188,8 @@ src/ui/read_write/dialogs.rs  Tape Info, barcode, erase, file choosers
 src/ui/health_page.rs    Drive Health page
 src/ui/history_page.rs   History page and finished-job console
 src/ui/pages.rs          sidebar sections and placeholder pages
+src/ui/screenshots.rs    README screenshots (TAPE_WRITER_SCREENSHOTS=<dir>)
+tools/screenshots.sh     regenerates docs/screenshots/ with demo data
 ```
 
 Rename the app id (`io.github.agoris.TapeWriter`) in `src/config.rs`,

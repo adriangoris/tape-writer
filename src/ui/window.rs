@@ -361,6 +361,15 @@ impl SimpleComponent for App {
         group.add_action(about);
         group.register_for_widget(&widgets.main_window);
 
+        if let Some(dir) = std::env::var_os("TAPE_WRITER_SCREENSHOTS") {
+            crate::ui::screenshots::run(
+                dir.into(),
+                widgets.main_window.clone(),
+                widgets.sidebar_list.clone(),
+                model.drive_page.sender().clone(),
+            );
+        }
+
         // Read the drive once at startup.
         let mut model = model;
         model.enqueue(DriveCommand::Status, None);
