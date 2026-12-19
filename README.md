@@ -3,6 +3,11 @@
 Native GNOME/Ubuntu app for the workflow in [`docs/SPEC.md`](docs/SPEC.md), built with
 [Relm4](https://relm4.org) 0.11 on GTK 4 and libadwaita.
 
+> **Status: early preview (0.1.0).** Under very active development: some
+> pages are placeholders and things will change between releases. See
+> [`CHANGELOG.md`](CHANGELOG.md) and the
+> [releases](https://github.com/adriangoris/tape-writer/releases).
+
 Target: **Ubuntu 24.04** (GTK 4.14, libadwaita 1.5). The `gnome_46` feature pins
 every binding to those versions, so newer widgets (e.g. `AdwToggleGroup`,
 `AdwSpinner`) fail to compile instead of failing on the user's machine.
@@ -195,6 +200,7 @@ src/ui/pages.rs          sidebar sections and placeholder pages
 src/ui/screenshots.rs    README screenshots (TAPE_WRITER_SCREENSHOTS=<dir>)
 tools/screenshots.sh     regenerates docs/screenshots/ with demo data
 tools/install.sh         installs the app, .desktop file and icons into ~/.local
+tools/release.sh         builds the release tarball into target/dist/
 ```
 
 Rename the app id (`io.github.agoris.TapeWriter`) in `src/config.rs`,

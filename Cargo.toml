@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.93"
 description = "Write directories to LTO tape and restore them"
+repository = "https://github.com/adriangoris/tape-writer"
 
 [dependencies]
 relm4 = { version = "0.11", default-features = false, features = ["macros", "css", "libadwaita", "gnome_46"] }
