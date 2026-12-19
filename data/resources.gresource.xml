@@ -5,5 +5,7 @@
     <file>icons/scalable/actions/tape-library-symbolic.svg</file>
     <file>icons/scalable/actions/drive-health-symbolic.svg</file>
     <file>icons/scalable/actions/read-write-symbolic.svg</file>
+    <file>icons/scalable/apps/io.github.agoris.TapeWriter.svg</file>
+    <file>icons/symbolic/apps/io.github.agoris.TapeWriter-symbolic.svg</file>
   </gresource>
 </gresources>

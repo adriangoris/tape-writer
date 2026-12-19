@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Tape Writer: a flat LTO cartridge with its reel showing.
+       One muted Ubuntu orange (two shades), white and a dark window. -->
+  <defs>
+    <clipPath id="window">
+      <rect x="22" y="58" width="84" height="34" rx="8"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base edge and front face. -->
+  <rect x="10" y="22" width="108" height="92" rx="12" fill="#a3482a"/>
+  <rect x="10" y="14" width="108" height="92" rx="12" fill="#d0643a"/>
+
+  <!-- Barcode label. -->
+  <rect x="20" y="23" width="66" height="27" rx="3" fill="#f6f5f4"/>
+  <g fill="#a3482a">
+    <rect x="25" y="28" width="3" height="12"/>
+    <rect x="31" y="28" width="2" height="12"/>
+    <rect x="36" y="28" width="4" height="12"/>
+    <rect x="43" y="28" width="2" height="12"/>
+    <rect x="48" y="28" width="3" height="12"/>
+    <rect x="54" y="28" width="2" height="12"/>
+    <rect x="59" y="28" width="4" height="12"/>
+    <rect x="66" y="28" width="2" height="12"/>
+    <rect x="71" y="28" width="3" height="12"/>
+    <rect x="77" y="28" width="4" height="12"/>
+  </g>
+  <rect x="25" y="43" width="34" height="3" rx="1.5" fill="#c0bfbc"/>
+
+  <!-- Write-protect switch. -->
+  <rect x="93" y="23" width="16" height="12" rx="3" fill="#a3482a"/>
+  <rect x="95" y="25" width="7" height="8" rx="2" fill="#f6f5f4"/>
+
+  <!-- Window onto the reel. -->
+  <rect x="22" y="58" width="84" height="34" rx="8" fill="#3a2a26"/>
+  <g clip-path="url(#window)">
+    <circle cx="64" cy="75" r="27" fill="#a3482a"/>
+    <circle cx="64" cy="75" r="10" fill="#f6f5f4"/>
+    <circle cx="64" cy="75" r="3" fill="#a3482a"/>
+  </g>
+
+  <!-- Grip ridges. -->
+  <g fill="#a3482a">
+    <rect x="20" y="97" width="10" height="3" rx="1.5"/>
+    <rect x="98" y="97" width="10" height="3" rx="1.5"/>
+  </g>
+</svg>

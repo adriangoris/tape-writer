@@ -77,6 +77,9 @@ cargo run
 cargo test
 ```
 
+To add it to the app grid and dock with its icon, run `tools/install.sh`
+(release build into `~/.local`; `tools/install.sh --uninstall` removes it).
+
 Your user needs read/write access to the tape device (usually: be in the `tape`
 group, then log out and in).
 
@@ -165,7 +168,7 @@ docs/SPEC.md             the specification
 design/                  HTML mockups and screenshots the app is built from
 build.rs                 compiles data/resources.gresource.xml (icons)
 data/style.css           the little app-specific CSS
-data/icons/…             tape-cartridge, tape-library, drive-health, read-write
+data/icons/…             app icon, plus tape-cartridge, tape-library, drive-health, read-write
 src/main.rs              resources, CSS, icon theme, run
 src/config.rs            app id, device, runner mode, data paths
 src/drive.rs             DriveCommand → shell command; `mt status` parser (+ tests)
@@ -191,6 +194,7 @@ src/ui/history_page.rs   History page and finished-job console
 src/ui/pages.rs          sidebar sections and placeholder pages
 src/ui/screenshots.rs    README screenshots (TAPE_WRITER_SCREENSHOTS=<dir>)
 tools/screenshots.sh     regenerates docs/screenshots/ with demo data
+tools/install.sh         installs the app, .desktop file and icons into ~/.local
 ```
 
 Rename the app id (`io.github.agoris.TapeWriter`) in `src/config.rs`,

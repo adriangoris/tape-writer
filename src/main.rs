@@ -27,6 +27,7 @@ fn main() {
         gtk::IconTheme::for_display(&display)
             .add_resource_path(&format!("{}/icons", config::RESOURCE_PREFIX));
     }
+    gtk::Window::set_default_icon_name(config::APP_ID);
 
     app.run::<ui::window::App>(());
 }

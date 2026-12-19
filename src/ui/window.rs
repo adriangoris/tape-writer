@@ -351,7 +351,7 @@ impl SimpleComponent for App {
         let about: RelmAction<AboutAction> = RelmAction::new_stateless(move |_| {
             adw::AboutDialog::builder()
                 .application_name("Tape Writer")
-                .application_icon("tape-cartridge-symbolic")
+                .application_icon(config::APP_ID)
                 .version(env!("CARGO_PKG_VERSION"))
                 .comments("Write directories to LTO tape and restore them.")
                 .build()
